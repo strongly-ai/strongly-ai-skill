@@ -556,11 +556,21 @@ collection. There is no separate vector database to set up or run.
      `text` or `children`; a `summary` you leave out stays empty; a section's `metadata` adds
      to the document's and overrides it key by key. It answers with the document still
      `pending` or `indexing` (its sections are being made searchable).
+   - `PUT /library/knowledge-bases/:knowledgeBaseId/documents/:id` with the same body
+     replaces the whole content of a document added with `…/documents/ingest` (name, sections
+     and metadata together; send the complete document). It keeps its id. It answers `200`
+     with the document as it is now and `"replacement": { "status": "pending", "error": null }`:
+     until the new sections are ready the document is still the earlier one, searched and
+     read whole. `GET /library/knowledge-bases/:id` then shows `replacement` as `null` (the
+     new content is in place) or `{ "status": "failed", "error" }` (the earlier content
+     stays; send it again). A second `PUT` while one is pending takes its place. `409` for a
+     document added as a file or an artifact; `403` without edit access. Section ids change,
+     and a search or read cursor from before the swap is refused (`409`): start again.
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
    Poll it until every document is `ready` (or `failed`, then fix and
    `POST /library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex`). A document added
-   with `…/documents/ingest` cannot be re-indexed (`409`): delete it and add it again.
+   with `…/documents/ingest` cannot be re-indexed (`409`): replace its content with the `PUT` above.
 3. Give the agent the knowledge base: `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
    (the complete list; each one added must be one you may use). A running agent gets its
    knowledge tools at the next restart (`POST /agents/:id/redeploy`, or Settings, Apply

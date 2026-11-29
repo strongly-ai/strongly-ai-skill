@@ -400,6 +400,12 @@ client.knowledge.add_text(  # text you already have, as the sections you write (
     kb.id, name="Stand-up 2026-03-01", metadata={"type": "notes"},
     sections=[{"title": "Decisions", "text": "Ship on Friday.", "pages": [1, 1]}],
 )
+# Replace an add_text document's WHOLE content (same id); the old content is searched until the new is ready.
+doc = client.knowledge.replace_text(
+    kb.id, document_id, name="Stand-up 2026-03-01", metadata={"type": "notes"},
+    sections=[{"title": "Decisions", "text": "Ship on Monday."}],
+)
+print(doc.replacement.status)  # "pending"; later None (in place) or "failed" (+ .error; old content stays)
 print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents])  # wait for "ready"
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
 client.knowledge.add_member(kb.id, user_id=user_id, role="user")  # search and read; "editor" also changes documents
