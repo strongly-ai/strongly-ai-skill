@@ -462,8 +462,13 @@ with another role, raises `ConflictError` (409): `remove_member` first, then sha
 knowledge base. To the owner, each entry of `permissions(kb.id).members` and `.app_grants`
 carries the member's `scope` (`None` for the whole knowledge base).
 
-Filters match a section's metadata by key: a value, a list (any of them) or a range
-`{"gte": ..., "lte": ...}`; several keys must all match. Use `agent_search` for an answer that
+Filters match a section's metadata by key: a value, a list (any of them), a range
+`{"gte": ..., "lte": ...}` or `{"noneOf": [...]}` (none of them); several keys must all match.
+`filters={"tags": {"noneOf": ["draft", "internal"]}}` keeps a section whose `tags` (one value,
+or a list) equals none of the listed strings, numbers or booleans: at least one value, and
+`noneOf` the only key of its object. A section without the key does not match; one whose
+value is an empty list does. A share's `scope` takes it too, in its one condition or in each
+condition of `anyOf` (typed `NoneOf`, in `strongly.resources.knowledge`). Use `agent_search` for an answer that
 sits in a few places and `agent_read` when the answer needs everything
 (`references/agents.md` section 8).
 

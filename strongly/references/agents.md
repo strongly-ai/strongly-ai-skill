@@ -584,13 +584,14 @@ the people it is shared with directly are not changed.
 only with role `user` and only on a knowledge base:
 `POST …/permissions/members` `{ "userId", "role": "user", "scope": { "type": ["lab", "imaging"],
 "date": { "gte": "2026-01-01" } } }`. A scope is written as filters are (below): by key, a
-value, a list (any of them), or a range `{ "gte"?, "lte"? }` of numbers or of dates
-(`YYYY-MM-DD`, with an optional time); at least one key, and several keys must all match.
+value, a list (any of them), a range `{ "gte"?, "lte"? }` of numbers or of dates
+(`YYYY-MM-DD`, with an optional time), or `{ "noneOf": [...] }` (none of them); at least one
+key, and several keys must all match.
 For sections that match one condition OR another, send alternatives instead:
 `"scope": { "anyOf": [ { "team": "design" }, { "team": "research", "year": 2026 } ] }`:
 1 to 16 conditions of that same form, each with at least one key, and a section is inside
 when it matches at least one of them whole. `anyOf` is then the scope's only key,
-alternatives do not nest, and a condition cannot use a key named `anyOf`.
+alternatives do not nest, and a condition cannot use a key named `anyOf` or `noneOf`.
 
 - Through that app the member finds and reads only the sections whose metadata matches;
   everything else is absent for them on every knowledge route.
@@ -602,7 +603,8 @@ alternatives do not nest, and a condition cannot use a key named `anyOf`.
   them without a `scope`.
 - `400 validation-error`: a `scope` with role `editor`, on a share not made through an app,
   on anything other than a knowledge base, empty or `null`, not written as filters are, or
-  an `anyOf` that is not the only key, is empty, holds more than 16 conditions or nests.
+  an `anyOf` that is not the only key, is empty, holds more than 16 conditions or nests, or
+  a `noneOf` that is empty, is not the only key of its object or is used as a metadata key.
 - The owner reads each member's scope in the permissions: on `members[]` through the app,
   on `appGrants[]` outside it. The member is not shown a scope.
 
@@ -681,9 +683,17 @@ Inside the agent these are its `knowledge_catalog`, `knowledge_search`, `knowled
 `knowledge_outline` and `knowledge_read` tools.
 
 **Filters** (search and full read) keep only the sections whose metadata matches, by key:
-a value (equal to it), a list (any of them), or a range `{ "gte"?, "lte"? }` for numbers and
-dates. Several keys must all match; a key no section carries matches nothing. Example:
+a value (equal to it), a list (any of them), a range `{ "gte"?, "lte"? }` for numbers and
+dates, or `{ "noneOf": [...] }` (none of them). Several keys must all match; a key no section
+carries matches nothing. Example:
 `{ "type": ["lab", "imaging"], "date": { "gte": "2026-01-01" } }`.
+
+`{ "noneOf": [values] }` excludes: `{ "tags": { "noneOf": ["draft", "internal"] } }` keeps a
+section whose `tags` (one value, or a list of strings) equals none of the listed values. One
+or more strings, numbers or booleans (a whole number within ±9007199254740991), and `noneOf`
+is the only key of its object (`400 validation-error` otherwise). A section that has no `tags`
+at all does NOT match, as with every other condition; one whose `tags` is an empty list does.
+A share's `scope` takes it the same way, in its one condition or in each condition of `anyOf`.
 
 **Search or full read?** Tell the agent (in its instructions) which to reach for:
 
