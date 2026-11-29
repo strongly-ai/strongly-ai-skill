@@ -523,7 +523,8 @@ collection. There is no separate vector database to set up or run.
    Gateway **embedding** model the sections and every search are embedded with, which is what
    lets a search find sections by meaning. Ask the user which of their chat models and which
    of their embedding models to use. Add `"encrypted": true` to keep its content private to
-   the owner (fixed once created; it can never be shared or made public).
+   the owner and the people the owner shares it with (fixed once created; it can never be
+   made public, and an admin who was not added cannot read it).
 2. Add documents. Each way takes an optional `metadata`: a flat object you choose the keys of,
    whose values are a string, a number, a boolean or a list of strings (for example
    `{ "type": "lab", "date": "2026-03-01", "tags": ["blood"] }`). Every section of the
@@ -556,10 +557,24 @@ collection. There is no separate vector database to set up or run.
    changes).
 
 Sharing uses the one permissions shape: `GET /library/knowledge-bases/:id/permissions`,
-`POST …/permissions/members` `{ "userId", "role": "editor" }` (knowledge bases have no
-use-only tier, so `"user"` is refused; an editor can read the base, add and remove documents,
-and give it to their own agents), `DELETE …/permissions/members/:userId`, and
-`PATCH …/permissions` `{ "visibility": "public" | "private" }`.
+`POST …/permissions/members` `{ "userId", "role": "user" | "editor" }`,
+`DELETE …/permissions/members/:userId`, and
+`PATCH …/permissions` `{ "visibility": "public" | "private" }`. Three roles:
+
+| Role | Can |
+|---|---|
+| `user` (use only) | Search and read it, and give it to their own agents. |
+| `editor` | Everything a user can, and add, re-index and remove documents, and rename or describe the base. |
+| owner | Everything an editor can, and change its models, share it, and delete it. |
+
+Only the owner changes who a knowledge base is shared with. An encrypted knowledge base is
+shared by its owner with named people only: `visibility: "public"` is refused for it, and an
+admin who was not added cannot read it. Removing a person takes effect on their next request.
+
+`PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
+"embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
+embedded with the earlier model (nothing is parsed again); each is not searched until that is
+done. Every document carries `embeddingModelId`, the model its sections are embedded with.
 
 What the agent does with them (and what you can call to check). Documents carry `_id`; an
 outline's sections carry `id`.
@@ -574,18 +589,34 @@ outline's sections carry `id`.
   rank on each side, `null` where that side did not find it). Paged like a list: `data` is
   the page, `meta.total` how many sections matched, and `meta.nextCursor`, sent back as
   `cursor` with the same query and filters, returns the next page (`null` on the last;
-  `limit` defaults to 50, maximum 200). If the documents changed since the cursor was given
-  the call answers `409`: search again from the start.
-- `POST /agents/:id/knowledge/read` `{ "question", "filters"?, "cursor"? }`: the full read.
-  Every section the filters select (all of them without filters) is read for the question.
-  `data` is `{ "findings": [...], "failed": [...] }`: each finding has `baseId`,
-  `knowledgeBaseName`, `documentId`, `documentName`, `sectionId`, `title`, `path`, `pages`,
-  the section's own words that support it (`quote`) and what they say on the question
-  (`finding`); `failed` lists sections that could not be read (`baseId`,
-  `knowledgeBaseName`, `documentId`, `sectionId`, `reason`): treat them as not read. `meta`
-  holds `progress` (`{ "sectionsRead", "sectionsTotal" }`) and `nextCursor`. One call reads
-  for a while and returns; send `meta.nextCursor` back as `cursor` (same question and
-  filters) until it is `null`, when every selected section has been read once. If the
+  `limit` defaults to 50, maximum 200). A cursor is opaque and good only for the caller it
+  was given to. If the documents or the ranking changed since it was given the call answers
+  `409`: search again from the first page. `meta.notIncluded` lists the documents that were
+  NOT searched because they are still indexing or failed (`baseId`, `documentId`,
+  `documentName`, `status`): while it is not empty the results are not every match, so say
+  which documents were left out.
+- `POST /agents/:id/knowledge/read` `{ "question", "filters"?, "sections"?, "cursor"? }`: the
+  full read. Every section the filters select (all of them without filters) is read for the
+  question. `data` is `{ "findings": [...], "failed": [...], "rejected": [...],
+  "notIncluded": [...] }`:
+  - each finding has `baseId`, `knowledgeBaseName`, `documentId`, `documentName`,
+    `sectionId`, `title`, `path`, `pages`, the section's own words that support it (`quote`)
+    and what they say on the question (`finding`);
+  - `failed` lists sections that could not be read (`baseId`, `knowledgeBaseName`,
+    `documentId`, `sectionId`, `reason`): treat them as not read;
+  - `rejected` lists sections some of whose findings were dropped because their quote was
+    not in the section's own text (`baseId`, `documentId`, `sectionId`, `reason`, `count`);
+    the section's other findings stand;
+  - `notIncluded` lists the documents still indexing or failed (`baseId`, `documentId`,
+    `documentName`, `status`): none of their sections was read.
+
+  `meta` holds `progress` (`{ "sectionsRead", "sectionsTotal" }`) and `nextCursor`. One call
+  reads for a while and returns; send `meta.nextCursor` back as `cursor` (same question,
+  filters and sections) until it is `null`, when every selected section has been read once.
+  The read is complete only when `nextCursor` is `null` AND `failed` and `notIncluded` were
+  empty on every call; otherwise the answer must say what was not read. To read the `failed`
+  sections, or those with `rejected` findings, again, send them as
+  `"sections": [{ "baseId", "documentId", "sectionId" }]`: exactly those are read. If the
   documents changed since the cursor was given the call answers `409`: read again from the
   start. STAN's tool for it is `read_all_agent_knowledge`.
 - `GET /agents/:agentId/knowledge/documents/:id/outline`: a document's section tree, with the

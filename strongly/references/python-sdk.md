@@ -389,7 +389,7 @@ A run's usage is the AI Gateway's usage object summed over its model calls
 Agents answer from knowledge bases (`references/agents.md` section 8):
 
 ```python
-kb = client.knowledge.create(  # encrypted=True: private to you
+kb = client.knowledge.create(  # encrypted=True: private to you and the people you share it with
     name="Meeting notes", index_model_id=chat_model_id, embedding_model_id=embedding_model_id
 )
 client.knowledge.add_document(  # or file=...; metadata is optional, a search filters on it
@@ -402,18 +402,33 @@ client.knowledge.add_text(  # text you already have, as the sections you write (
 )
 print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents])  # wait for "ready"
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
-client.knowledge.add_member(kb.id, user_id=user_id, role="editor")  # share
-client.knowledge.set_visibility(kb.id, "public")  # or "private"
+client.knowledge.add_member(kb.id, user_id=user_id, role="user")  # search and read; "editor" also changes documents
+client.knowledge.set_visibility(kb.id, "public")  # or "private"; refused for an encrypted one
 # What the agent finds: sections ranked by meaning and keywords together, paged as iterated.
-for hit in client.knowledge.agent_search(
+search = client.knowledge.agent_search(
     agent_id, "where is the planning meeting", filters={"type": ["notes", "policy"]}, limit=10
-):
+)
+for hit in search:
     print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.found.keyword, hit.found.semantic)
+print([(d.document_name, d.status) for d in search.not_included])  # documents NOT searched
 # A question about the whole collection: read every section the filters select.
-read = client.knowledge.agent_read(agent_id, "List every decision made", filters={"year": {"gte": 2026}})
-print([(f.document_name, f.pages, f.finding, f.quote) for f in read.findings], read.failed)
+question = "List every decision made"
+read = client.knowledge.agent_read(agent_id, question, filters={"year": {"gte": 2026}})
+print([(f.document_name, f.pages, f.finding, f.quote) for f in read.findings])
+print(read.complete, read.failed, read.rejected, read.not_included)  # what it does not cover
+if read.failed or read.rejected:  # read exactly those sections again
+    again = client.knowledge.agent_read(
+        agent_id, question, filters={"year": {"gte": 2026}}, sections=[*read.failed, *read.rejected]
+    )
 # One part at a time, to show progress: agent_read_page(..., cursor=part.next_cursor) until None.
 ```
+
+A search's results are every match only while `search.not_included` is empty (documents still
+indexing or failed are not searched). A full read covers everything only when `read.complete`
+is true: `failed` sections were not read, `rejected` sections had findings dropped because
+their quote was not in the section's own text, and `not_included` documents were not read at
+all; say so in any answer built on it. A `ConflictError` (409) while paging a search or a read
+means the documents changed: start again from the first page.
 
 Filters match a section's metadata by key: a value, a list (any of them) or a range
 `{"gte": ..., "lte": ...}`; several keys must all match. Use `agent_search` for an answer that
