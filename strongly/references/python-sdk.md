@@ -441,6 +441,12 @@ from the first page.
 
 `client.knowledge.reembed(kb.id).requeued` embeds a knowledge base's documents again with its
 current embedding model (owner only; `ConflictError` while a document is still being indexed).
+A knowledge base takes only an embedding model that records its context window:
+`knowledge.create` and `knowledge.update` raise `ValidationError` (400), naming the model, for
+one that has none. A custom-endpoint embedding model states it on
+`client.ai.models.create(..., model_type="embedding", context_window=8192)` and changes it with
+`client.ai.models.update(model_id, context_window=...)`; a self-hosted one takes its own from
+the deployed model.
 `client.knowledge.permissions(kb.id).app_grants` lists the people who reach it through an app;
 `client.knowledge.remove_app_member(kb.id, app_id, user_id)` ends one (owner only).
 
@@ -449,7 +455,9 @@ Inside an app, a share can cover only part of a knowledge base:
 scope={"type": ["lab", "imaging"], "date": {"gte": "2026-01-01"}})`. `scope` is written as
 `filters` are and is taken only with role `"user"`: through that app the person finds and reads
 only the sections whose metadata matches, and neither they nor an agent acting for them
-changes anything. Sharing again with another scope replaces it; sharing again without one, or
+changes anything. For sections that match one condition or another, pass
+`scope={"anyOf": [{"team": "design"}, {"year": 2026}]}`: 1 to 16 conditions, `anyOf` the only
+key, no nesting; a section is inside when it matches at least one of them whole. Sharing again with another scope replaces it; sharing again without one, or
 with another role, raises `ConflictError` (409): `remove_member` first, then share the whole
 knowledge base. To the owner, each entry of `permissions(kb.id).members` and `.app_grants`
 carries the member's `scope` (`None` for the whole knowledge base).

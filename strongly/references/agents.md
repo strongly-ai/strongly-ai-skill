@@ -522,7 +522,10 @@ collection. There is no separate vector database to set up or run.
    document is indexed (billed to whoever adds the document); `embeddingModelId` is an AI
    Gateway **embedding** model the sections and every search are embedded with, which is what
    lets a search find sections by meaning. Ask the user which of their chat models and which
-   of their embedding models to use. Add `"encrypted": true` to keep its content private to
+   of their embedding models to use. The embedding model must record its `contextWindow`:
+   with one that has none, the create (and a `PATCH` that changes `embeddingModelId`) answers
+   `400 validation-error` naming the model; set it on the model first
+   (`PATCH /ai-gateway/models/:id` `{ "contextWindow": 8192 }`). Add `"encrypted": true` to keep its content private to
    the owner and the people the owner shares it with (fixed once created; it can never be
    made public, and an admin who was not added cannot read it).
 2. Add documents. Each way takes an optional `metadata`: a flat object you choose the keys of,
@@ -583,6 +586,11 @@ only with role `user` and only on a knowledge base:
 "date": { "gte": "2026-01-01" } } }`. A scope is written as filters are (below): by key, a
 value, a list (any of them), or a range `{ "gte"?, "lte"? }` of numbers or of dates
 (`YYYY-MM-DD`, with an optional time); at least one key, and several keys must all match.
+For sections that match one condition OR another, send alternatives instead:
+`"scope": { "anyOf": [ { "team": "design" }, { "team": "research", "year": 2026 } ] }`:
+1 to 16 conditions of that same form, each with at least one key, and a section is inside
+when it matches at least one of them whole. `anyOf` is then the scope's only key,
+alternatives do not nest, and a condition cannot use a key named `anyOf`.
 
 - Through that app the member finds and reads only the sections whose metadata matches;
   everything else is absent for them on every knowledge route.
@@ -593,7 +601,8 @@ value, a list (any of them), or a range `{ "gte"?, "lte"? }` of numbers or of da
   member holds a scoped share. To share the whole base, `DELETE` the member, then `POST`
   them without a `scope`.
 - `400 validation-error`: a `scope` with role `editor`, on a share not made through an app,
-  on anything other than a knowledge base, empty or `null`, or not written as filters are.
+  on anything other than a knowledge base, empty or `null`, not written as filters are, or
+  an `anyOf` that is not the only key, is empty, holds more than 16 conditions or nests.
 - The owner reads each member's scope in the permissions: on `members[]` through the app,
   on `appGrants[]` outside it. The member is not shown a scope.
 

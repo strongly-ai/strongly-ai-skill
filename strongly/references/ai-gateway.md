@@ -86,7 +86,13 @@ it, or the create is refused. A chat model records `contextWindow` and
 window its Dockerfile serves (`--max-model-len`) and a quarter of it as
 `maxOutputTokens`, leaving room for the prompt (Mistral 7B: 32768 and 8192);
 its owner may raise `maxOutputTokens` with `PATCH /ai-gateway/models/:id` up to
-the whole context window. A third-party model may be set up to its certified cap. A saved provider key is given by `apiKeyId`
+the whole context window. A third-party model may be set up to its certified cap.
+An **embedding** model records `contextWindow` too (the most tokens of one input it
+embeds, a whole number of at least 1) and no `maxOutputTokens`: a custom-endpoint
+embedding model must state it on create (`{ ..., "modelType": "embedding",
+"contextWindow": 8192 }`) and may change it with `PATCH /ai-gateway/models/:id`; a
+self-hosted one takes its own from the deployed model. A knowledge base refuses an
+embedding model that has none. A saved provider key is given by `apiKeyId`
 only when you may use that key (yours, or any key for a platform admin); a
 key you may not use is refused as not found. `cache_config` optionally
 enables the response, semantic and prompt caches (prompt caching on any chat
