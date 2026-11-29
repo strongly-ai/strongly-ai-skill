@@ -578,12 +578,16 @@ outline's sections carry `id`.
   the call answers `409`: search again from the start.
 - `POST /agents/:id/knowledge/read` `{ "question", "filters"?, "cursor"? }`: the full read.
   Every section the filters select (all of them without filters) is read for the question.
-  It answers `{ "findings": [{ …, "pages", "quote", "finding" }], "progress": {
-  "sectionsRead", "sectionsTotal" }, "failed": [...], "nextCursor" }`: each finding names its
-  document and section, the section's own words that support it (`quote`) and what they say
-  on the question (`finding`); `failed` lists sections that could not be read. One call reads
-  for a while and returns; send `nextCursor` back as `cursor` (same question and filters)
-  until it is `null`, when every selected section has been read once.
+  `data` is `{ "findings": [...], "failed": [...] }`: each finding has `baseId`,
+  `knowledgeBaseName`, `documentId`, `documentName`, `sectionId`, `title`, `path`, `pages`,
+  the section's own words that support it (`quote`) and what they say on the question
+  (`finding`); `failed` lists sections that could not be read (`baseId`,
+  `knowledgeBaseName`, `documentId`, `sectionId`, `reason`): treat them as not read. `meta`
+  holds `progress` (`{ "sectionsRead", "sectionsTotal" }`) and `nextCursor`. One call reads
+  for a while and returns; send `meta.nextCursor` back as `cursor` (same question and
+  filters) until it is `null`, when every selected section has been read once. If the
+  documents changed since the cursor was given the call answers `409`: read again from the
+  start. STAN's tool for it is `read_all_agent_knowledge`.
 - `GET /agents/:agentId/knowledge/documents/:id/outline`: a document's section tree, with the
   document's metadata and every section's id, title, summary, pages and metadata.
 - `GET /agents/:agentId/knowledge/documents/:documentId/sections/:id`: one section's text,
