@@ -16,7 +16,8 @@ recurring or one-off tasks, or reading/writing any of these from your own client
 > Do not look for them here.
 >
 > **Knowledge bases** (`/library/knowledge-bases`) are the Library's documents agents
-> answer from: uploads and artifacts indexed into section trees. They are documented in
+> answer from: uploads, artifacts and text indexed into outlines of sections, searched by
+> meaning and keywords together. They are documented in
 > `references/agents.md` section 8.
 
 **Auth** follows `SKILL.md`: outside Strongly send `-H "X-API-Key: $STRONGLY_API_KEY"`

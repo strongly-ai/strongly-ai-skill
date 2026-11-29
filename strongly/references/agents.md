@@ -511,26 +511,45 @@ want to keep the workflow and just turn agent mode off.
 ## 8. Knowledge bases
 
 An agent answers from **knowledge bases**: Library resources whose documents the platform
-indexes into section trees. There is no vector store and no chunking: the agent sees what each
-base holds, finds sections by keyword or by a document's outline, and reads the ones it needs.
+indexes into an outline, a tree of sections that each carry a summary, their pages and their
+metadata. The agent sees what each base holds, searches the sections by meaning and keywords
+together, reads the ones it needs, and can read every section when a question needs the whole
+collection. There is no separate vector database to set up or run.
 
-1. `POST /library/knowledge-bases` `{ "name", "description", "indexModelId" }` creates one and
-   returns it (`data._id`). `indexModelId` is an AI Gateway **chat** model that writes each
-   section's summary while a document is indexed (billed to whoever adds the document); ask
-   the user which of their chat models to use. Add `"encrypted": true` to keep its content
-   private to the owner (fixed once created; it can never be shared or made public).
-2. Add documents:
-   - `POST /library/knowledge-bases/:id/documents` `{ "filename": "notes.md", "content": "..." }`
-     for text (Markdown headings become sections), or `{ "filename", "fileBase64",
-     "contentType" }` for a file (`.pdf .md .markdown .txt .html .htm .docx .csv .json`).
-   - `POST /library/knowledge-bases/:id/documents/import` `{ "artifactIds": [...] }` adds
-     Library artifacts. They are read where they are stored (never copied), indexed again when
-     they change, and dropped from answers if the person who added them can no longer open
-     them. Images cannot be indexed.
+1. `POST /library/knowledge-bases` `{ "name", "description", "indexModelId",
+   "embeddingModelId" }` creates one and returns it (`data._id`). Both models are required:
+   `indexModelId` is an AI Gateway **chat** model that writes each section's summary while a
+   document is indexed (billed to whoever adds the document); `embeddingModelId` is an AI
+   Gateway **embedding** model the sections and every search are embedded with, which is what
+   lets a search find sections by meaning. Ask the user which of their chat models and which
+   of their embedding models to use. Add `"encrypted": true` to keep its content private to
+   the owner (fixed once created; it can never be shared or made public).
+2. Add documents. Each way takes an optional `metadata`: a flat object you choose the keys of,
+   whose values are a string, a number, a boolean or a list of strings (for example
+   `{ "type": "lab", "date": "2026-03-01", "tags": ["blood"] }`). Every section of the
+   document carries it, and a search or a full read can filter on it, so add the fields you
+   will want to narrow by (type, date, source, person).
+   - `POST /library/knowledge-bases/:id/documents` `{ "filename": "notes.md", "content": "...",
+     "metadata"? }` for text (Markdown headings become sections), or `{ "filename",
+     "fileBase64", "contentType", "metadata"? }` for a file
+     (`.pdf .md .markdown .txt .html .htm .docx .csv .json`).
+   - `POST /library/knowledge-bases/:id/documents/import` `{ "artifactIds": [...],
+     "metadata"? }` adds Library artifacts (the metadata is given to each). They are read
+     where they are stored (never copied), indexed again when they change, and dropped from
+     answers if the person who added them can no longer open them. Images cannot be indexed.
+   - `POST /library/knowledge-bases/:id/documents/ingest` `{ "name", "metadata"?,
+     "sections": [{ "title", "text"?, "summary"?, "pages"?: [first, last], "metadata"?,
+     "children"?: [...] }] }` adds text you already have, as the sections you write: nothing
+     is parsed or split and no model reads it again. Use it when your app already extracted
+     the text or holds it in parts (records, notes, a transcript by topic). A section needs
+     `text` or `children`; a `summary` you leave out stays empty; a section's `metadata` adds
+     to the document's and overrides it key by key. It answers with the document still
+     `pending` or `indexing` (its sections are being made searchable).
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
    Poll it until every document is `ready` (or `failed`, then fix and
-   `POST /library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex`).
+   `POST /library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex`). A document added
+   with `…/documents/ingest` cannot be re-indexed (`409`): delete it and add it again.
 3. Give the agent the knowledge base: `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
    (the complete list; each one added must be one you may use). A running agent gets its
    knowledge tools at the next restart (`POST /agents/:id/redeploy`, or Settings, Apply
@@ -542,29 +561,77 @@ use-only tier, so `"user"` is refused; an editor can read the base, add and remo
 and give it to their own agents), `DELETE …/permissions/members/:userId`, and
 `PATCH …/permissions` `{ "visibility": "public" | "private" }`.
 
-What the agent does with them (and what you can call to check):
-`GET /agents/:id/knowledge` (catalog), `GET /agents/:id/knowledge/search?q=…` (keyword search,
-best first), `GET /agents/:agentId/knowledge/documents/:id/outline`,
-`GET /agents/:agentId/knowledge/documents/:documentId/sections/:id`. Documents carry `_id`;
-an outline's sections carry `id`. Inside the agent these are its `knowledge_catalog`,
-`knowledge_search`, `knowledge_outline` and `knowledge_read` tools.
+What the agent does with them (and what you can call to check). Documents carry `_id`; an
+outline's sections carry `id`.
+
+- `GET /agents/:id/knowledge`: the catalog. Each knowledge base the agent reads, with every
+  readable document's title and summary, and the documents still indexing or failed.
+- `POST /agents/:id/knowledge/search` `{ "query", "filters"?, "limit"?, "cursor"? }`: the
+  sections that best answer the query, in one ranking by meaning and keywords together across
+  all the agent's knowledge bases. Each result has `baseId`, `knowledgeBaseName`,
+  `documentId`, `documentName`, `sectionId`, `title`, `path` (the titles of the sections
+  above it), `pages`, `summary`, `metadata`, `score` and `found` (`keyword` / `semantic`: its
+  rank on each side, `null` where that side did not find it). Paged like a list: `data` is
+  the page, `meta.total` how many sections matched, and `meta.nextCursor`, sent back as
+  `cursor` with the same query and filters, returns the next page (`null` on the last;
+  `limit` defaults to 50, maximum 200). If the documents changed since the cursor was given
+  the call answers `409`: search again from the start.
+- `POST /agents/:id/knowledge/read` `{ "question", "filters"?, "cursor"? }`: the full read.
+  Every section the filters select (all of them without filters) is read for the question.
+  It answers `{ "findings": [{ …, "pages", "quote", "finding" }], "progress": {
+  "sectionsRead", "sectionsTotal" }, "failed": [...], "nextCursor" }`: each finding names its
+  document and section, the section's own words that support it (`quote`) and what they say
+  on the question (`finding`); `failed` lists sections that could not be read. One call reads
+  for a while and returns; send `nextCursor` back as `cursor` (same question and filters)
+  until it is `null`, when every selected section has been read once.
+- `GET /agents/:agentId/knowledge/documents/:id/outline`: a document's section tree, with the
+  document's metadata and every section's id, title, summary, pages and metadata.
+- `GET /agents/:agentId/knowledge/documents/:documentId/sections/:id`: one section's text,
+  metadata and sub-sections.
+
+Inside the agent these are its `knowledge_catalog`, `knowledge_search`, `knowledge_read_all`,
+`knowledge_outline` and `knowledge_read` tools.
+
+**Filters** (search and full read) keep only the sections whose metadata matches, by key:
+a value (equal to it), a list (any of them), or a range `{ "gte"?, "lte"? }` for numbers and
+dates. Several keys must all match; a key no section carries matches nothing. Example:
+`{ "type": ["lab", "imaging"], "date": { "gte": "2026-01-01" } }`.
+
+**Search or full read?** Tell the agent (in its instructions) which to reach for:
+
+- **Search** when the answer sits in a few places: a fact, a definition, a policy, "what does
+  the contract say about termination". It is fast and returns the best matches; read the
+  top sections and answer. Page further only when the first page was not enough.
+- **Full read** when the answer depends on everything: "list every medication ever
+  prescribed", "which contracts renew this year", "how many visits mention headaches",
+  anything that asks for all, every, how many, or a comparison across the collection. A
+  search would return only the best matches and miss the rest. The full read takes longer
+  and uses the index model once per section, so narrow it with `filters` whenever the
+  question allows (a type, a date range), and always read until `nextCursor` is `null`
+  before answering; report `failed` sections as not read rather than as empty.
+- **Outline, then sections** when the user names a document and wants it walked through.
 
 ```bash
 KB=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"name":"Meeting notes","indexModelId":"'"$MODEL_ID"'"}' \
+  -d '{"name":"Meeting notes","indexModelId":"'"$MODEL_ID"'","embeddingModelId":"'"$EMBEDDING_MODEL_ID"'"}' \
   "$BASE/library/knowledge-bases" | jq -r .data._id)
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"filename":"rooms.md","content":"# Rooms\n\nThe planning meeting is held in Room 4B."}' \
+  -d '{"filename":"rooms.md","content":"# Rooms\n\nThe planning meeting is held in Room 4B.","metadata":{"type":"notes","year":2026}}' \
   "$BASE/library/knowledge-bases/$KB/documents"
 curl -s "${auth[@]}" "$BASE/library/knowledge-bases/$KB" | jq '.data.documents[] | {name, status}'
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"knowledgeBaseIds":["'"$KB"'"]}' "$BASE/agents/$AGENT_ID/config"
 curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/redeploy"
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"query":"where is the planning meeting","filters":{"type":"notes"},"limit":5}' \
+  "$BASE/agents/$AGENT_ID/knowledge/search" | jq '.data[] | {documentName, title, pages, score}'
 ```
 
 `GET /library/knowledge-bases` lists the ones you can use (cursor-paged: `limit`, `cursor` from
-`meta.nextCursor`). `PATCH /library/knowledge-bases/:id` renames it, changes its description or
-its indexing model. `DELETE /library/knowledge-bases/:id` deletes a knowledge base with its
+`meta.nextCursor`). `PATCH /library/knowledge-bases/:id` renames it, changes its description,
+its indexing model (applies to documents added from now on; re-index a document to apply it)
+or its embedding model (its ready documents are embedded again, nothing is parsed again, and
+each is not searchable until that is done). `DELETE /library/knowledge-bases/:id` deletes a knowledge base with its
 documents and removes it from every agent (artifacts added to it are kept). Errors are RFC 9457
 problem details: read `code` and `detail`.
 

@@ -389,15 +389,36 @@ A run's usage is the AI Gateway's usage object summed over its model calls
 Agents answer from knowledge bases (`references/agents.md` section 8):
 
 ```python
-kb = client.knowledge.create(name="Meeting notes", index_model_id=chat_model_id)  # encrypted=True: private to you
-client.knowledge.add_document(kb.id, filename="rooms.md", content="# Rooms\n\n...")  # or file=...
-client.knowledge.import_artifacts(kb.id, artifact_ids=[artifact_id])
+kb = client.knowledge.create(  # encrypted=True: private to you
+    name="Meeting notes", index_model_id=chat_model_id, embedding_model_id=embedding_model_id
+)
+client.knowledge.add_document(  # or file=...; metadata is optional, a search filters on it
+    kb.id, filename="rooms.md", content="# Rooms\n\n...", metadata={"type": "notes", "year": 2026}
+)
+client.knowledge.import_artifacts(kb.id, artifact_ids=[artifact_id], metadata={"type": "policy"})
+client.knowledge.add_text(  # text you already have, as the sections you write (nothing is parsed)
+    kb.id, name="Stand-up 2026-03-01", metadata={"type": "notes"},
+    sections=[{"title": "Decisions", "text": "Ship on Friday.", "pages": [1, 1]}],
+)
 print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents])  # wait for "ready"
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
 client.knowledge.add_member(kb.id, user_id=user_id, role="editor")  # share
 client.knowledge.set_visibility(kb.id, "public")  # or "private"
-client.knowledge.agent_search(agent_id, "room")  # what the agent finds
+# What the agent finds: sections ranked by meaning and keywords together, paged as iterated.
+for hit in client.knowledge.agent_search(
+    agent_id, "where is the planning meeting", filters={"type": ["notes", "policy"]}, limit=10
+):
+    print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.found.keyword, hit.found.semantic)
+# A question about the whole collection: read every section the filters select.
+read = client.knowledge.agent_read(agent_id, "List every decision made", filters={"year": {"gte": 2026}})
+print([(f.document_name, f.pages, f.finding, f.quote) for f in read.findings], read.failed)
+# One part at a time, to show progress: agent_read_page(..., cursor=part.next_cursor) until None.
 ```
+
+Filters match a section's metadata by key: a value, a list (any of them) or a range
+`{"gte": ..., "lte": ...}`; several keys must all match. Use `agent_search` for an answer that
+sits in a few places and `agent_read` when the answer needs everything
+(`references/agents.md` section 8).
 
 ---
 
