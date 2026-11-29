@@ -427,8 +427,18 @@ A search's results are every match only while `search.not_included` is empty (do
 indexing or failed are not searched). A full read covers everything only when `read.complete`
 is true: `failed` sections were not read, `rejected` sections had findings dropped because
 their quote was not in the section's own text, and `not_included` documents were not read at
-all; say so in any answer built on it. A `ConflictError` (409) while paging a search or a read
-means the documents changed: start again from the first page.
+all (status `"could not be opened in time"` is a ready document that did not load: read it
+with a new read whose `sections` name its sections); say so in any answer built on it.
+`read.progress` (`sections_read`, `sections_total`, `documents_read`, `documents_total`) only
+shows how far a read is: `sections_total` can be `None` and a finished read can have read
+fewer sections than it, so never compare them to judge a read; use `complete`. A
+`ConflictError` (409) while paging a search or a read means the documents changed: start again
+from the first page.
+
+`client.knowledge.reembed(kb.id).requeued` embeds a knowledge base's documents again with its
+current embedding model (owner only; `ConflictError` while a document is still being indexed).
+`client.knowledge.permissions(kb.id).app_grants` lists the people who reach it through an app;
+`client.knowledge.remove_app_member(kb.id, app_id, user_id)` ends one (owner only).
 
 Filters match a section's metadata by key: a value, a list (any of them) or a range
 `{"gte": ..., "lte": ...}`; several keys must all match. Use `agent_search` for an answer that

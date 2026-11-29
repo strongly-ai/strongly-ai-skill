@@ -571,10 +571,22 @@ Only the owner changes who a knowledge base is shared with. An encrypted knowled
 shared by its owner with named people only: `visibility: "public"` is refused for it, and an
 admin who was not added cannot read it. Removing a person takes effect on their next request.
 
+People who reach a knowledge base through an app are listed apart from its members, as
+`appGrants` in its permissions (`[{ "userId", "appId", "role": "user" | "editor" }]`): each
+reaches it through that app only. Its owner ends one with
+`DELETE /library/knowledge-bases/:knowledgeBaseId/permissions/apps/:appId/members/:userId`;
+the people it is shared with directly are not changed.
+
 `PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
 "embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
 embedded with the earlier model (nothing is parsed again); each is not searched until that is
 done. Every document carries `embeddingModelId`, the model its sections are embedded with.
+
+`POST /library/knowledge-bases/:id/reembed` (no body, owner only) embeds its documents again
+with the embedding model it has: the documents that still need it are queued and the answer is
+`{ "requeued": n }`. Nothing is parsed again. It answers `409` while one of its documents is
+still being indexed: wait until none is `pending` or `indexing`, then call again. STAN's tool
+for it is `reembed_knowledge_base`.
 
 What the agent does with them (and what you can call to check). Documents carry `_id`; an
 outline's sections carry `id`.
@@ -605,20 +617,29 @@ outline's sections carry `id`.
   - `failed` lists sections that could not be read (`baseId`, `knowledgeBaseName`,
     `documentId`, `sectionId`, `reason`): treat them as not read;
   - `rejected` lists sections some of whose findings were dropped because their quote was
-    not in the section's own text (`baseId`, `documentId`, `sectionId`, `reason`, `count`);
-    the section's other findings stand;
-  - `notIncluded` lists the documents still indexing or failed (`baseId`, `documentId`,
-    `documentName`, `status`): none of their sections was read.
+    not in the section's own text or was too short, or the finding said nothing (`baseId`,
+    `documentId`, `sectionId`, `reason`, `count`); the section's other findings stand;
+  - `notIncluded` lists, on every call, the documents none of whose sections was read
+    (`baseId`, `knowledgeBaseName`, `documentId`, `documentName`, `status`). `status`
+    `pending`, `indexing` or `failed` is a document that is not ready. `status`
+    `"could not be opened in time"` is a ready document that did not load; later calls name
+    it again. Read it with a new read whose `sections` name its sections (its outline lists
+    them).
 
-  `meta` holds `progress` (`{ "sectionsRead", "sectionsTotal" }`) and `nextCursor`. One call
-  reads for a while and returns; send `meta.nextCursor` back as `cursor` (same question,
-  filters and sections) until it is `null`, when every selected section has been read once.
-  The read is complete only when `nextCursor` is `null` AND `failed` and `notIncluded` were
-  empty on every call; otherwise the answer must say what was not read. To read the `failed`
-  sections, or those with `rejected` findings, again, send them as
-  `"sections": [{ "baseId", "documentId", "sectionId" }]`: exactly those are read. If the
-  documents changed since the cursor was given the call answers `409`: read again from the
-  start. STAN's tool for it is `read_all_agent_knowledge`.
+  `meta` holds `progress` and `nextCursor`. `progress` is `{ "sectionsRead", "sectionsTotal",
+  "documentsRead", "documentsTotal" }` and only shows how far the read is: `sectionsTotal`
+  can be `null` (with `filters` it is not known until the last document is opened, and stays
+  `null` when a document could not be opened), and a finished read can have `sectionsRead`
+  below `sectionsTotal`. NEVER decide a read is complete by comparing them. One call reads
+  for a while and returns; send `meta.nextCursor` back as `cursor` (same question, filters
+  and sections) until it is `null`. The read is complete only when `nextCursor` is `null` AND
+  `failed` and `notIncluded` were empty on every call; otherwise the answer must say what was
+  not read. To read the `failed` sections, or those with `rejected` findings, again, send
+  them as `"sections": [{ "baseId", "documentId", "sectionId" }]`: exactly those are read (a
+  section this read does not read is refused, `400`). If the documents or a `notIncluded`
+  status changed since the cursor was given the call answers `409`, and a cursor of another
+  read or another caller answers `400`: read again from the start. STAN's tool for it is
+  `read_all_agent_knowledge`.
 - `GET /agents/:agentId/knowledge/documents/:id/outline`: a document's section tree, with the
   document's metadata and every section's id, title, summary, pages and metadata.
 - `GET /agents/:agentId/knowledge/documents/:documentId/sections/:id`: one section's text,
