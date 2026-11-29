@@ -577,6 +577,26 @@ reaches it through that app only. Its owner ends one with
 `DELETE /library/knowledge-bases/:knowledgeBaseId/permissions/apps/:appId/members/:userId`;
 the people it is shared with directly are not changed.
 
+**A share of part of a knowledge base.** A share made through an app can carry a `scope`,
+only with role `user` and only on a knowledge base:
+`POST …/permissions/members` `{ "userId", "role": "user", "scope": { "type": ["lab", "imaging"],
+"date": { "gte": "2026-01-01" } } }`. A scope is written as filters are (below): by key, a
+value, a list (any of them), or a range `{ "gte"?, "lte"? }` of numbers or of dates
+(`YYYY-MM-DD`, with an optional time); at least one key, and several keys must all match.
+
+- Through that app the member finds and reads only the sections whose metadata matches;
+  everything else is absent for them on every knowledge route.
+- They write nothing (`403` on every write route), and an agent acting for them reads the
+  same sections and never edits.
+- Posting again with another `scope` replaces it. A scoped share never widens by omission:
+  posting again without a `scope`, or with another role, answers `409 conflict` while the
+  member holds a scoped share. To share the whole base, `DELETE` the member, then `POST`
+  them without a `scope`.
+- `400 validation-error`: a `scope` with role `editor`, on a share not made through an app,
+  on anything other than a knowledge base, empty or `null`, or not written as filters are.
+- The owner reads each member's scope in the permissions: on `members[]` through the app,
+  on `appGrants[]` outside it. The member is not shown a scope.
+
 `PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
 "embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
 embedded with the earlier model (nothing is parsed again); each is not searched until that is
@@ -593,16 +613,19 @@ outline's sections carry `id`.
 
 - `GET /agents/:id/knowledge`: the catalog. Each knowledge base the agent reads, with every
   readable document's title and summary, and the documents still indexing or failed.
-- `POST /agents/:id/knowledge/search` `{ "query", "filters"?, "limit"?, "cursor"? }`: the
-  sections that best answer the query, in one ranking by meaning and keywords together across
-  all the agent's knowledge bases. Each result has `baseId`, `knowledgeBaseName`,
+- `POST /agents/:id/knowledge/search` `{ "query", "filters"?, "sort"?, "limit"?, "cursor"? }`:
+  the sections that best answer the query, in one ranking by meaning and keywords together
+  across all the agent's knowledge bases. `sort` `{ "key", "order": "asc" | "desc" }` orders
+  the same sections by that metadata key instead (`{ "key": "date", "order": "desc" }` for the
+  newest first): sections without the key come last in both orders, equal values keep the
+  order of relevance, and `meta.total` is unchanged. Each result has `baseId`, `knowledgeBaseName`,
   `documentId`, `documentName`, `sectionId`, `title`, `path` (the titles of the sections
   above it), `pages`, `summary`, `metadata`, `score` and `found` (`keyword` / `semantic`: its
   rank on each side, `null` where that side did not find it). Paged like a list: `data` is
   the page, `meta.total` how many sections matched, and `meta.nextCursor`, sent back as
-  `cursor` with the same query and filters, returns the next page (`null` on the last;
+  `cursor` with the same query, filters and sort, returns the next page (`null` on the last;
   `limit` defaults to 50, maximum 200). A cursor is opaque and good only for the caller it
-  was given to. If the documents or the ranking changed since it was given the call answers
+  was given to; sent with another sort (or none) it answers `400`. If the documents or the ranking changed since it was given the call answers
   `409`: search again from the first page. `meta.notIncluded` lists the documents that were
   NOT searched because they are still indexing or failed (`baseId`, `documentId`,
   `documentName`, `status`): while it is not empty the results are not every match, so say
@@ -772,13 +795,13 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:id/time-series` | Its AI Gateway calls and tokens over time (`window`) |
 | GET | `/agents/:id/sessions` | Chat sessions (`state`) |
 | GET | `/agents/:id/knowledge` | The agent's knowledge catalog |
-| GET | `/agents/:id/knowledge/search?q=` | Search the agent's document sections |
+| POST | `/agents/:id/knowledge/search` | Search the agent's document sections (`query`, `filters`, `sort`) |
 | GET | `/agents/:agentId/knowledge/documents/:id/outline` | A document's section tree |
 | GET | `/agents/:agentId/knowledge/documents/:documentId/sections/:id` | One section's text |
 | GET/POST | `/library/knowledge-bases` | List (cursor-paged) / create knowledge bases |
 | GET/PATCH/DELETE | `/library/knowledge-bases/:id` | One knowledge base (with documents) / update / delete |
 | GET/PATCH | `/library/knowledge-bases/:id/permissions` | Owner, members, visibility / set visibility |
-| POST | `/library/knowledge-bases/:id/permissions/members` | Share with a user (`role: "editor"`) |
+| POST | `/library/knowledge-bases/:id/permissions/members` | Share with a user (`role: "user"` or `"editor"`; through an app, `scope` with `"user"`) |
 | DELETE | `/library/knowledge-bases/:knowledgeBaseId/permissions/members/:userId` | Remove a member |
 | POST | `/library/knowledge-bases/:id/documents` | Add a document (text `content` or `fileBase64`) |
 | POST | `/library/knowledge-bases/:id/documents/import` | Add artifacts (`artifactIds`) |

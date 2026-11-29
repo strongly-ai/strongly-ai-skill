@@ -411,6 +411,10 @@ search = client.knowledge.agent_search(
 for hit in search:
     print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.found.keyword, hit.found.semantic)
 print([(d.document_name, d.status) for d in search.not_included])  # documents NOT searched
+# The same matches ordered by a metadata key instead of best match first (here: newest first).
+newest = client.knowledge.agent_search(
+    agent_id, "where is the planning meeting", sort={"key": "date", "order": "desc"}
+)
 # A question about the whole collection: read every section the filters select.
 question = "List every decision made"
 read = client.knowledge.agent_read(agent_id, question, filters={"year": {"gte": 2026}})
@@ -439,6 +443,16 @@ from the first page.
 current embedding model (owner only; `ConflictError` while a document is still being indexed).
 `client.knowledge.permissions(kb.id).app_grants` lists the people who reach it through an app;
 `client.knowledge.remove_app_member(kb.id, app_id, user_id)` ends one (owner only).
+
+Inside an app, a share can cover only part of a knowledge base:
+`client.for_user(token).knowledge.add_member(kb.id, user_id=user_id, role="user",
+scope={"type": ["lab", "imaging"], "date": {"gte": "2026-01-01"}})`. `scope` is written as
+`filters` are and is taken only with role `"user"`: through that app the person finds and reads
+only the sections whose metadata matches, and neither they nor an agent acting for them
+changes anything. Sharing again with another scope replaces it; sharing again without one, or
+with another role, raises `ConflictError` (409): `remove_member` first, then share the whole
+knowledge base. To the owner, each entry of `permissions(kb.id).members` and `.app_grants`
+carries the member's `scope` (`None` for the whole knowledge base).
 
 Filters match a section's metadata by key: a value, a list (any of them) or a range
 `{"gte": ..., "lte": ...}`; several keys must all match. Use `agent_search` for an answer that
