@@ -557,15 +557,32 @@ collection. There is no separate vector database to set up or run.
      to the document's and overrides it key by key. It answers with the document still
      `pending` or `indexing` (its sections are being made searchable).
    - `PUT /library/knowledge-bases/:knowledgeBaseId/documents/:id` with the same body
-     replaces the whole content of a document added with `…/documents/ingest` (name, sections
-     and metadata together; send the complete document). It keeps its id. It answers `200`
+     replaces the whole content of a document added with `…/documents/ingest` (name and
+     sections together; send the complete document). Leave `metadata` out to keep the
+     document's; sent, it replaces it whole (`{}` clears it). It keeps its id. It answers `200`
      with the document as it is now and `"replacement": { "status": "pending", "error": null }`:
      until the new sections are ready the document is still the earlier one, searched and
      read whole. `GET /library/knowledge-bases/:id` then shows `replacement` as `null` (the
      new content is in place) or `{ "status": "failed", "error" }` (the earlier content
-     stays; send it again). A second `PUT` while one is pending takes its place. `409` for a
-     document added as a file or an artifact; `403` without edit access. Section ids change,
-     and a search or read cursor from before the swap is refused (`409`): start again.
+     stays; send it again). A second `PUT` while one is pending takes its place. `409`
+     `not-a-text-document` for a document added as a file or an artifact; `403` without edit
+     access. Section ids change, and a search or read cursor from before the swap is refused
+     (`409`): start again.
+   - `POST /library/knowledge-bases/:knowledgeBaseId/documents/:id/replace` with the upload
+     body (`filename`, `content` | `fileBase64`, `contentType`?, `metadata`?) puts a new file
+     in the place of a document added with `POST …/documents`. It keeps its id, the time it
+     was added and who added it, and, unless `metadata` is sent, its metadata. It answers
+     `200` with the same `_id` and `"replacement": { "status": "pending" }`; the earlier
+     content answers until the new file is indexed, then the document has the new file's
+     name, summary and sections (`replacement` `null`), or the earlier content stays
+     (`replacement` `{ "status": "failed", "error" }`; send it again). `404` for a document
+     not in this knowledge base; `409` `not-a-file-document` for one added as text or from an
+     artifact. Adding a file of the same name with `POST …/documents` makes a second
+     document instead.
+   - A replace (either one) answered `409` `replaced-meanwhile` changed nothing: another
+     replacement of the same document was under way. Send the same request again in a
+     moment. It is the only replace `409` worth sending again; decide by `code`, never by
+     `detail`.
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
    Poll it until every document is `ready` (or `failed`, then fix and
@@ -577,7 +594,8 @@ collection. There is no separate vector database to set up or run.
    changes).
 
 Sharing uses the one permissions shape: `GET /library/knowledge-bases/:id/permissions`,
-`POST …/permissions/members` `{ "userId", "role": "user" | "editor" }`,
+`POST …/permissions/members` `{ "userId", "role": "user" | "editor" }` (through an app also
+`scope`? and `expiresAt`?, below),
 `DELETE …/permissions/members/:userId`, and
 `PATCH …/permissions` `{ "visibility": "public" | "private" }`. Three roles:
 
@@ -624,6 +642,24 @@ alternatives do not nest, and a condition cannot use a key named `anyOf` or `non
   a `noneOf` that is empty, is not the only key of its object or is used as a metadata key.
 - The owner reads each member's scope in the permissions: on `members[]` through the app,
   on `appGrants[]` outside it. The member is not shown a scope.
+
+**A share that ends.** A share made through an app (whole or scoped) also takes
+`expiresAt`: `POST …/permissions/members` `{ "userId", "role", "expiresAt":
+"2026-12-31T23:59:59Z" }`, an ISO 8601 time with its zone, after now. From then on the share
+is absent: the member is answered `404` on the knowledge base and is not listed. Posting
+again without `expiresAt` keeps the end they hold; `"expiresAt": null` removes it; a share
+that has ended is made again by posting again. `400 validation-error` for a time without a
+zone or not after now, or `expiresAt` on a share not made through an app. Members and
+`appGrants` show `expiresAt` when there is one.
+
+**A knowledge base an app manages.** A knowledge base created through an app (by a user
+signed in to it) stays that user's, and the app manages it with its own credential and no
+user token: it adds, replaces, re-indexes, lists and removes the documents, shares it to use
+(`role` `user`, with or without `scope` and `expiresAt`) with the app's own app users only,
+ends those shares, and deletes it. It never reads the content: the knowledge base is shown
+to it as its name, owner and app, its documents without title, summary, error or metadata,
+and a search, read, outline, section, `PATCH`, reembed or visibility change is answered
+`404`. Any other app, or the same app with a user token, is not its manager.
 
 `PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
 "embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
@@ -870,10 +906,13 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET/POST | `/library/knowledge-bases` | List (cursor-paged) / create knowledge bases |
 | GET/PATCH/DELETE | `/library/knowledge-bases/:id` | One knowledge base (with documents) / update / delete |
 | GET/PATCH | `/library/knowledge-bases/:id/permissions` | Owner, members, visibility / set visibility |
-| POST | `/library/knowledge-bases/:id/permissions/members` | Share with a user (`role: "user"` or `"editor"`; through an app, `scope` with `"user"`) |
+| POST | `/library/knowledge-bases/:id/permissions/members` | Share with a user (`role: "user"` or `"editor"`; through an app, `scope` with `"user"`, and `expiresAt`) |
 | DELETE | `/library/knowledge-bases/:knowledgeBaseId/permissions/members/:userId` | Remove a member |
 | POST | `/library/knowledge-bases/:id/documents` | Add a document (text `content` or `fileBase64`) |
 | POST | `/library/knowledge-bases/:id/documents/import` | Add artifacts (`artifactIds`) |
+| POST | `/library/knowledge-bases/:id/documents/ingest` | Add text as sections you write (`name`, `sections`) |
+| PUT | `/library/knowledge-bases/:knowledgeBaseId/documents/:id` | Replace a text document's whole content (same id) |
+| POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/replace` | Put a new file in an uploaded document's place (same id) |
 | POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex` | Index a document again |
 | DELETE | `/library/knowledge-bases/:knowledgeBaseId/documents/:id` | Remove a document |
 | GET/POST | `/agents/:id/skills` | List / add skill associations |

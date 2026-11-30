@@ -406,6 +406,8 @@ doc = client.knowledge.replace_text(
     sections=[{"title": "Decisions", "text": "Ship on Monday."}],
 )
 print(doc.replacement.status)  # "pending"; later None (in place) or "failed" (+ .error; old content stays)
+# A new file in an add_document document's place (same id; metadata left out = kept).
+doc = client.knowledge.replace_document(kb.id, document_id, file="pricing-faq.pdf")
 print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents])  # wait for "ready"
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
 client.knowledge.add_member(kb.id, user_id=user_id, role="user")  # search and read; "editor" also changes documents
@@ -445,6 +447,14 @@ fewer sections than it, so never compare them to judge a read; use `complete`. A
 `ConflictError` (409) while paging a search or a read means the documents changed: start again
 from the first page.
 
+`replace_text` (a document added with `add_text`) and `replace_document` (one added with
+`add_document`) keep the document's id, and its metadata when `metadata` is left out. A
+refused replace is a `ConflictError` whose `error_code` says why: `"not-a-text-document"` /
+`"not-a-file-document"` (use the other replace; an artifact's document follows its
+artifact), or `"replaced-meanwhile"` (another replacement of the same document was under way;
+nothing changed; call again in a moment). Only `"replaced-meanwhile"` is worth sending again,
+and the SDK never resends it by itself.
+
 `client.knowledge.reembed(kb.id).requeued` embeds a knowledge base's documents again with its
 current embedding model (owner only; `ConflictError` while a document is still being indexed).
 A knowledge base takes only an embedding model that records its context window:
@@ -467,6 +477,13 @@ key, no nesting; a section is inside when it matches at least one of them whole.
 with another role, raises `ConflictError` (409): `remove_member` first, then share the whole
 knowledge base. To the owner, each entry of `permissions(kb.id).members` and `.app_grants`
 carries the member's `scope` (`None` for the whole knowledge base).
+
+A share made inside an app can end: `add_member(..., expires_at="2026-12-31T23:59:59Z")` (ISO
+8601 with its zone, after now). After it the person reaches nothing by it and it is not
+listed; sharing again without `expires_at` keeps the end, `clear_expires_at=True` removes it.
+`members[].expires_at` and `app_grants[].expires_at` show it. A knowledge base created through
+an app is managed by that app's own client (no user token): it manages the documents and the
+shares to the app's own users (role `"user"`), and is never given the content.
 
 Filters match a section's metadata by key: a value, a list (any of them), a range
 `{"gte": ..., "lte": ...}` or `{"noneOf": [...]}` (none of them); several keys must all match.
