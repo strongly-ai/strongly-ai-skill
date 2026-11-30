@@ -679,7 +679,7 @@ outline's sections carry `id`.
   (all of them without filters) comes back word for word, in the documents' own order; no
   model reads it, so nothing is summarized or left out and it is not charged as model use.
   `maxTokens` (required, a whole number above 0) is the most text one answer may hold, in
-  tokens as the platform counts them (an upper bound on a model's own count). `baseIds`
+  tokens as the platform estimates them (about four characters a token). `baseIds`
   (knowledge bases of the agent), `documentIds` and `sections`
   (`[{ "baseId", "documentId", "sectionId" }]`) narrow it. `data` is `{ "complete",
   "sections", "tokens", "totalTokens", "totalSections", "documents", "notIncluded",
