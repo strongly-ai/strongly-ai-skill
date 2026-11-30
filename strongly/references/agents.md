@@ -439,6 +439,13 @@ A run: `_id`, `threadId`, `agentId`, `userId`, `triggerSource`, `status`,
 `usage`, `error`, `private`, and `toolCalls` in call order. A field a run does not
 have is left out.
 
+`status` is `in_progress` or `awaiting_confirmation` (waiting for a confirm of a
+delete or send) while the run is going, then `completed`, `failed` or `cancelled`
+with `endedAt`. `GET /agents/:agentId/runs/:id` checks a going run with the agent
+on every read: a run whose agent stopped under it reads `failed` with the reason
+in `error`, so polling it to hold a chat turn always ends. `502
+backend-unavailable` means the agent's state could not be read: ask again.
+
 | `toolCalls[]` field | Meaning |
 |---|---|
 | `id`, `name`, `arguments` | The call's id (as in its `thread.run.tool_call` event), the tool, and what it was called with (the tool's own keys) |
