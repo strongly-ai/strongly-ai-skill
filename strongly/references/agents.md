@@ -674,6 +674,34 @@ outline's sections carry `id`.
   status changed since the cursor was given the call answers `409`, and a cursor of another
   read or another caller answers `400`: read again from the start. STAN's tool for it is
   `read_all_agent_knowledge`.
+- `POST /agents/:id/knowledge/read-text` `{ "maxTokens", "filters"?, "baseIds"?,
+  "documentIds"?, "sections"?, "cursor"? }`: the whole text. Every section the filters select
+  (all of them without filters) comes back word for word, in the documents' own order; no
+  model reads it, so nothing is summarized or left out and it is not charged as model use.
+  `maxTokens` (required, a whole number above 0) is the most text one answer may hold, in
+  tokens as the platform counts them (an upper bound on a model's own count). `baseIds`
+  (knowledge bases of the agent), `documentIds` and `sections`
+  (`[{ "baseId", "documentId", "sectionId" }]`) narrow it. `data` is `{ "complete",
+  "sections", "tokens", "totalTokens", "totalSections", "documents", "notIncluded",
+  "nextCursor" }`:
+  - everything fits `maxTokens`: `complete` is `true` and `sections` holds all of it, each
+    with `baseId`, `knowledgeBaseName`, `documentId`, `documentName`, `sectionId`, `title`,
+    `path`, `pages`, `metadata`, `tokens` and `text`;
+  - it does not fit: `complete` is `false` and `sections` is empty. `totalTokens`,
+    `totalSections` and `documents` (each selected document's `sections`, `tokens`, `dates`
+    and `documentKinds`) say how large it is. Narrow the read, or walk it: send
+    `meta.nextCursor` (also `data.nextCursor`) back as `cursor`, with the same filters,
+    `baseIds`, `documentIds` and `sections`, and each call returns the next whole sections
+    that fit, until it is `null`;
+  - `documents` is on every answer, so a call with a small `maxTokens` shows what the filters
+    select and how large it is, without its text;
+  - `notIncluded` lists the documents that were NOT read because they are still indexing or
+    failed: say which were left out.
+
+  A section is never cut: one larger than `maxTokens` answers `400`, naming it and its size.
+  A knowledge base in `baseIds` that the agent does not read answers `404`. A cursor of
+  another read or another caller answers `400`, and one whose documents changed answers
+  `409`: read again from the start. STAN's tool for it is `read_agent_knowledge_text`.
 - `GET /agents/:agentId/knowledge/documents/:id/outline`: a document's section tree, with the
   document's metadata and every section's id, title, summary, pages and metadata.
 - `GET /agents/:agentId/knowledge/documents/:documentId/sections/:id`: one section's text,
@@ -707,6 +735,10 @@ A share's `scope` takes it the same way, in its one condition or in each conditi
   and uses the index model once per section, so narrow it with `filters` whenever the
   question allows (a type, a date range), and always read until `nextCursor` is `null`
   before answering; report `failed` sections as not read rather than as empty.
+- **Whole text** when the documents the question needs are small enough to hold at once (one
+  report, this year's labs): `read-text` returns them word for word, so the model answers from
+  the documents themselves. Ask with the `maxTokens` you can hold; if the answer is not
+  `complete`, narrow it with `filters` or `documentIds`, or use a search or a full read.
 - **Outline, then sections** when the user names a document and wants it walked through.
 
 ```bash
@@ -815,6 +847,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:id/sessions` | Chat sessions (`state`) |
 | GET | `/agents/:id/knowledge` | The agent's knowledge catalog |
 | POST | `/agents/:id/knowledge/search` | Search the agent's document sections (`query`, `filters`, `sort`) |
+| POST | `/agents/:id/knowledge/read-text` | The whole text of the sections selected (`maxTokens`, `filters`, `documentIds`) |
 | GET | `/agents/:agentId/knowledge/documents/:id/outline` | A document's section tree |
 | GET | `/agents/:agentId/knowledge/documents/:documentId/sections/:id` | One section's text |
 | GET/POST | `/library/knowledge-bases` | List (cursor-paged) / create knowledge bases |
