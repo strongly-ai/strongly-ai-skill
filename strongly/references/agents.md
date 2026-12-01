@@ -418,8 +418,40 @@ arrives as an event `data: {"event":"error","data":{"error":"...","code":"...",
 "status":<n>}}` (for example a `session-cap-reached` 429 from the pod). The
 thread must belong to this agent and to the caller, or chat returns 404/403.
 
+**One run of a thread at a time.** A message sent while a run of the same thread
+is under way waits for it, in the order sent: its stream first gets
+`data: {"event":"thread.run.queued","data":{"run_id","thread_id"}}`, stays open
+(`:` comments), and the run starts once the one before it has ended, with that
+run's question and answer in the thread. A waiting message whose caller
+disconnects never runs. Runs of different threads never wait for each other.
+
 Manage threads with `GET /agents/:id/threads` (list) and
 `DELETE /agents/:agentId/threads/:id` (delete one).
+
+**An app keeps its conversation on the thread alone** (no copy in the app). It
+writes its own message with `POST /agents/:agentId/threads/:id/messages`
+`{"role":"user"|"assistant","content","appData"?}` (no run makes it; content 1 to
+100000 characters; 201 with `{id, role, content, createdAt, appData}`); the agent
+reads it as part of the conversation on its next run. It keeps what it shows with
+a message (sources, charts, receipts) as the message's `appData` with
+`PATCH /agents/:agentId/threads/:threadId/messages/:id {"appData":{...}}`: merged
+key by key, a `null` value removes its key; 200 with `{id, appData}`, 409 when the
+message changed meanwhile (send it again). A message's id is in
+`GET /agents/:agentId/threads/:id` (each message carries `appData`, its keys
+exactly as set) and in a run's `thread.run.created` / `thread.message.completed`
+events (`message_id`). Only the thread's own user writes them (404 for anyone
+else); on an agent that encrypts conversations `appData` is sealed with the
+content. Scope `agents:write`; STAN tools `add_agent_thread_message` and
+`update_agent_thread_message`.
+
+```bash
+MSG_ID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"role":"assistant","content":"Your next visit is Friday.","appData":{"sources":["visit-42"]}}' \
+  "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/messages" | jq -r '.data.id')
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"appData":{"receiptId":"rc_1"}}' \
+  "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/messages/$MSG_ID" | jq '.data.appData'
+```
 
 **What a run did, read after the fact.** No need to capture a run's stream:
 `GET /agents/:agentId/threads/:id/runs` lists a thread's runs, newest first
@@ -888,9 +920,11 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:id/status` | Live pod status (poll to `healthy`) |
 | GET | `/agents/:id/logs` | Recent pod log lines (`lines`, `container`) |
 | POST/GET | `/agents/:id/threads` | Create / list conversation threads |
-| GET | `/agents/:agentId/threads/:id` | One thread with its messages (role, content, createdAt; an answer's runId, tokens, toolCalls) |
+| GET | `/agents/:agentId/threads/:id` | One thread with its messages (id, role, content, createdAt, appData; an answer's runId, tokens, toolCalls) |
 | DELETE | `/agents/:agentId/threads/:id` | Delete a thread |
-| POST | `/agents/:agentId/threads/:id/runs` | Send a message (SSE stream) |
+| POST | `/agents/:agentId/threads/:id/messages` | A message the app writes itself (role, content, appData) |
+| PATCH | `/agents/:agentId/threads/:threadId/messages/:id` | Merge the app's own `appData` on a message (null removes a key; 409 if changed meanwhile) |
+| POST | `/agents/:agentId/threads/:id/runs` | Send a message (SSE stream; one run of a thread at a time, a later one gets `thread.run.queued` and waits) |
 | GET | `/agents/:agentId/threads/:id/runs` | A thread's runs, newest first (paged): status, usage, tool calls in order |
 | GET | `/agents/:agentId/runs/:id` | One run: status, usage, each tool call's arguments, status, duration and result size |
 | POST | `/agents/:agentId/runs/:id/approve` | Confirm the delete or send an interactive run waits on (`toolCallId`) |
