@@ -605,6 +605,16 @@ execution_id, status, duration_ms, error_message, trigger_type}`. Drafts never
 auto-run, and a workflow's own run never restarts it. Custom events:
 `POST /workflows/events` `{event_type, event_data, source}`.
 
+When a knowledge base document's indexing ends the platform emits
+`knowledge.document.ready` or `knowledge.document.failed`. It starts every deployed
+workflow of the base's organization whose Event trigger lists the type (`eventTypes`
+or Custom Event Types) and whose deployer may use the base or added the document, as
+that deployer, with `source: "knowledge"` and `event_data = {knowledge_base_id,
+document_id, status, replacement?: true}` (`replacement: true` on failed: the
+replacement the document waited for failed and it keeps its old content). No name or
+failure text is in the event: read the document with
+`GET /library/knowledge-bases/:knowledgeBaseId/documents/:id`.
+
 To be told yourself, create an alert rule (in-app needs no credentials). A webhook
 channel with `execution_completed` / `execution_failed` is a run's completion webhook;
 an agent is a workflow, so its runs fire the rules of its id too:

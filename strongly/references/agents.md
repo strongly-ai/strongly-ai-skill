@@ -617,9 +617,23 @@ collection. There is no separate vector database to set up or run.
      `detail`.
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
+   `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id` (scope `knowledge:read`, STAN
+   tool `get_knowledge_document`) reads one document the same way: `_id`, `knowledgeBaseId`,
+   `name`, `source`, `status`, `error` (only for those who can edit the base, `null` otherwise),
+   `title`, `summary`, `pageCount`, `sectionCount`, `addedBy`, `createdAt`, `indexedAt`, and
+   `replacement` for editors; the base's managing app reads it with no title, summary or error.
+   `404` when the document does not exist for you.
    Poll it until every document is `ready` (or `failed`, then fix and
    `POST /library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex`). A document added
    with `…/documents/ingest` cannot be re-indexed (`409`): replace its content with the `PUT` above.
+   Instead of polling, a workflow can react: when a document's indexing ends the platform emits
+   `knowledge.document.ready` or `knowledge.document.failed`. Every deployed workflow of the
+   base's organization whose Event trigger lists the type (Event Types or Custom Event Types),
+   and whose deployer may use the base or added the document, is started as its deployer with
+   `{ event_type, event_data: { knowledge_base_id, document_id, status, replacement?: true },
+   source: "knowledge", emitted_at }`. `replacement: true` on `failed` means the replacement the
+   document waited for failed (the document keeps its old content). The event carries no name
+   or failure text: read the document with the `GET` above.
 3. Give the agent the knowledge base: `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
    (the complete list; each one added must be one you may use). A running agent gets its
    knowledge tools at the next restart (`POST /agents/:id/redeploy`, or Settings, Apply
@@ -945,6 +959,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/library/knowledge-bases/:id/documents` | Add a document (text `content` or `fileBase64`) |
 | POST | `/library/knowledge-bases/:id/documents/import` | Add artifacts (`artifactIds`) |
 | POST | `/library/knowledge-bases/:id/documents/ingest` | Add text as sections you write (`name`, `sections`) |
+| GET | `/library/knowledge-bases/:knowledgeBaseId/documents/:id` | One document (status, source, what indexing found) |
 | PUT | `/library/knowledge-bases/:knowledgeBaseId/documents/:id` | Replace a text document's whole content (same id) |
 | POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/replace` | Put a new file in an uploaded document's place (same id) |
 | POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex` | Index a document again |
