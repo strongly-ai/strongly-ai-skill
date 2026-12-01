@@ -215,6 +215,12 @@ Rules the build enforces (it rejects the graph with an actionable error otherwis
   shows it as Continue on Iteration Error). A node whose required input is
   missing or empty FAILS ("required input missing: <name>"); only a node on a
   conditional branch that did not run is skipped.
+- Any node may carry `retryPolicy` in its config: `{"maxRetries": 0-10 (required),
+  "retryDelay": seconds (default 1), "backoffType": "fixed"|"linear"|"exponential"
+  (default exponential)}`. Its step is re-run on a TRANSIENT failure only (a timeout,
+  a connection error, HTTP 429/502/503/504; a custom node's raised exception is
+  judged the same way), never on a permanent one (the node's own error result, bad
+  input). Prefer it to a Retry node for one flaky call.
 - To call a Strongly app on this platform, use the REST API node (`api`), or the
   API Caller tool (`api-caller`, an agent's), with
   `config.target: "app"`, `appId` (the app's id) and `appPath` (or map the
@@ -308,7 +314,7 @@ Pass `"workflowType": "streaming"` to build a streaming graph (see section 6).
 | GET | `/workflows` | List (`q`, `status`, `tag`, `limit`, `cursor`); summaries only (no graph, settings, scopes or versions: `GET /workflows/:id` for those); an agent's (mode agent) has `agentStatus`; templates and archived workflows are not listed |
 | GET | `/workflows/stats` | Workflow counts, templates not counted: by state (total / active / paused / draft; an agent is active while it runs) and by kind (batch / streaming / agents, adding up to total) |
 | GET | `/workflows/:id` | Full detail including all nodes and connections |
-| PATCH | `/workflows/:id` | Partial update (`name`, `description`, `status`, `tags`, `settings`, `deploymentEnvironmentId`, `environmentVariables`) |
+| PATCH | `/workflows/:id` | Partial update (`name`, `description`, `status`, `tags`, `settings`, `deploymentEnvironmentId`, `environmentVariables`, `secretInputsProvider` `{appId, path}` or `null`) |
 | GET | `/workflows/:id/secrets` | The workflow's secrets: `[{name, setAt, setBy}]`, never a value |
 | PUT | `/workflows/:id/secrets/:name` | Set or replace a secret: `{"value"}` -> `{name, setAt, setBy}` |
 | DELETE | `/workflows/:id/secrets/:name` | Remove a secret -> `{name, removed: true}` |
@@ -381,9 +387,24 @@ the run to its worker, which holds it in memory until the run ends; never logged
 span or returned (the run keeps the names only). The workers a loop running Across
 Workers starts are not given it (an item there that names one fails, naming it); a deployed workflow that
 runs on its schedule only refuses it (422: use a workflow secret). A name must not be a
-workflow variable, a workflow secret or a platform name (400). Such a run cannot be resumed or retried from the dead-letter queue: run
-it again with them. A value the workflow needs on every run is a workflow secret
-(`PUT /workflows/:id/secrets/:name`) instead.
+workflow variable, a workflow secret or a platform name (400). Such a run cannot be
+resumed. Its dead letter (below) keeps the names only: to retry it, register the app
+that starts the runs as the workflow's secret-input provider
+(`PATCH /workflows/:id {"secretInputsProvider": {"appId": "<app>", "path": "/internal/..."}}`,
+an app you may edit; `null` removes it; allowed on a deployed workflow). A retry POSTs
+`{workflowId, executionId, deadLetterId, triggerInputs, secretInputNames}` to the app's
+path as the person who started the run (X-Strongly-User-Token) and takes
+`{"secretInputs": {NAME: value}}` with exactly those names; without a provider, or
+with any other answer, the retry is refused. A value the workflow needs on every run
+is a workflow secret (`PUT /workflows/:id/secrets/:name`) instead.
+
+Dead letters: every run that could not be submitted, or that started and then failed
+(its node retries spent, its worker lost), is kept as ONE dead letter: its inputs,
+its secret inputs' names, the node that failed (`error.nodeId`, `error.nodeName`)
+and the error. It is retried automatically with backoff (`settings.retryAttempts`,
+default 3) as the person who started it; a retry that fails again reopens the same
+letter (`lastFailedExecutionId`). A sub-workflow's run, a dry run and a stopped run
+are not kept.
 
 ```bash
 # Trigger. triggerInputs matches the trigger payload; for a webhook/rest-api
@@ -454,7 +475,7 @@ In the builder the same requests show in the **Waiting for you** panel.
 | POST | `/workflows/-/executions/:id/resume` | Resume a failed run from its checkpoint (workflow saves checkpoints): finished nodes reused, failed node and the rest run again; no body |
 | GET · POST | `/workflows/-/executions/:id/human-requests` · `/workflows/-/executions/:executionId/human-requests/:id/respond` | Discover, then answer, what a running run waits on from a person (Wait for Input, Human Feedback, Human Checkpoint); the answer's `data` is shaped by the request type (see above) |
 | POST | `/workflows/-/executions/:executionId/human-requests/:id/notify` | Send a waiting request's notification again |
-| GET | `/workflows/:workflowId/dead-letters` | Runs that could not be submitted (dead letters) of a workflow, or of every workflow with `-`; `status` filters (`pending`, `retrying`, `resolved`, `exhausted`, `discarded`) |
+| GET | `/workflows/:workflowId/dead-letters` | Runs that could not be submitted or started and failed (dead letters) of a workflow, or of every workflow with `-`; `status` filters (`pending`, `retrying`, `resolved`, `exhausted`, `discarded`) |
 | GET · POST | `/workflows/-/dead-letters/:id` · `…/:id/retry` · `…/:id/discard` | One dead letter; retry it now as you, or give up on it (`notes`) |
 
 Replay: give the Web Agent node (or an agent's `web_agent` call) `replaySession` = `{executionId, sessionId}` (the `browserSession` a run returned) or `replayScript` = a script: its steps run again without the model, each checked against its recording (ran to its end, left the page where it did); the model then answers from what they read. The first step that no longer does what it did hands the task to the model from there; the session records it (`replay.repairedFromStep`, `replay.reason`) and keeps the repaired script.
