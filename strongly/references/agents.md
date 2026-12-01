@@ -328,7 +328,8 @@ curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/logs?lines=200" | jq -r '.data'
 
 Chat is scoped to a **thread**. Create one first, then run a message in it.
 `POST /agents/:agentId/threads/:id/runs` streams the response as
-**Server-Sent Events** and requires `message` (string, 100000 chars max).
+**Server-Sent Events** and requires `message` (string, 100000 chars max) or
+`messageId` (below), never both.
 `message` is the user's own words. What your code gives with them (facts about
 the user, the page they are on) goes in `context` (string, 100000 chars max), sent
 with every message it applies to: the agent gets it in that run's prompt, while
@@ -451,6 +452,25 @@ MSG_ID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"appData":{"receiptId":"rc_1"}}' \
   "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/messages/$MSG_ID" | jq '.data.appData'
+```
+
+**Keep the question first, then run on it.** So a user's question is never lost
+when a run cannot start, add it with `POST …/threads/:id/messages`
+`{"role":"user","content"}` and start the run with `"messageId": <its id>` instead
+of `message`: the run answers that message, keeps no second copy, and
+`thread.run.created` names it as `message_id`. It must be the thread's latest user
+message, not yet compacted away; otherwise 400 before the run (or
+`thread.run.failed` when the thread changed while the run waited its turn). The
+Python SDK: `client.agents.chat(agent_id, thread_id, message_id=...)`; STAN:
+`chat_with_agent` with `messageId`.
+
+```bash
+Q_ID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"role":"user","content":"What changed this week?"}' \
+  "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/messages" | jq -r '.data.id')
+curl -sN -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d "{\"messageId\":\"$Q_ID\"}" \
+  "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/runs"
 ```
 
 **What a run did, read after the fact.** No need to capture a run's stream:
@@ -938,7 +958,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | DELETE | `/agents/:agentId/threads/:id` | Delete a thread |
 | POST | `/agents/:agentId/threads/:id/messages` | A message the app writes itself (role, content, appData) |
 | PATCH | `/agents/:agentId/threads/:threadId/messages/:id` | Merge the app's own `appData` on a message (null removes a key; 409 if changed meanwhile) |
-| POST | `/agents/:agentId/threads/:id/runs` | Send a message (SSE stream; one run of a thread at a time, a later one gets `thread.run.queued` and waits) |
+| POST | `/agents/:agentId/threads/:id/runs` | Send a message, or run on one already on the thread (`messageId`) (SSE stream; one run of a thread at a time, a later one gets `thread.run.queued` and waits) |
 | GET | `/agents/:agentId/threads/:id/runs` | A thread's runs, newest first (paged): status, usage, tool calls in order |
 | GET | `/agents/:agentId/runs/:id` | One run: status, usage, each tool call's arguments, status, duration and result size |
 | POST | `/agents/:agentId/runs/:id/approve` | Confirm the delete or send an interactive run waits on (`toolCallId`) |
