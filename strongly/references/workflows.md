@@ -615,6 +615,17 @@ replacement the document waited for failed and it keeps its old content). No nam
 failure text is in the event: read the document with
 `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id`.
 
+A run an app started (the app's own request started it) emits `app.run.ended` when it
+ends, however it ended (completed, failed, timeout, cancelled, stopped). It starts the
+deployed workflows of the run's organization whose Event trigger lists it, deployed by
+the app's owner (the user the app's own calls act as) who may use the run's workflow;
+`sourceWorkflowId` narrows it to one workflow. `event_data = {app_id, workflow_id,
+workflow_name, execution_id, status, duration_ms, error_message?, failed_nodes?:
+[{node_id, node_type, node_name, error_message?, failed_items?, total_items?}],
+trigger_type}`. An app learns its runs ended this way instead of checking them: its
+own workflow with that Event trigger and a REST API node POSTing `data.event_data` to
+the app.
+
 To be told yourself, create an alert rule (in-app needs no credentials). A webhook
 channel with `execution_completed` / `execution_failed` is a run's completion webhook;
 an agent is a workflow, so its runs fire the rules of its id too:
