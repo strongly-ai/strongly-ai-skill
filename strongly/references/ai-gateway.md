@@ -1,7 +1,7 @@
 # AI Gateway
 
 The Strongly **AI Gateway** puts every model behind one endpoint. You register
-models (both **third-party** provider models like OpenAI or Anthropic, and
+models (both **third-party** provider models like OpenAI, Anthropic or Amazon Bedrock, and
 **self-hosted** models the platform deploys on Kubernetes), store the provider
 keys, and then call any of them with the same request shape. The gateway adds
 guardrails, semantic caching, and usage analytics (requests and tokens) on top.
@@ -113,17 +113,42 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
   | jq '.data'
 ```
 
+**Amazon Bedrock** (`provider: "bedrock"`) serves models from many makers
+(Anthropic, Amazon, OpenAI, Mistral, Qwen, DeepSeek, Cohere, ...). Its key is
+an **Amazon Bedrock API key** (created in the AWS console under Amazon Bedrock,
+API keys), stored like any other provider key (section 2); it is bound to no
+Region. A Bedrock model is called in one **AWS Region**, set on the model:
+`region` is required on create for a Bedrock model and refused for any other
+provider, and it must be one of the Regions the certified model is served in.
+Only certified Bedrock models can be added; `vendorModelId` is the certified id
+(e.g. `amazon.nova-2-lite-v1:0`), never a Region-prefixed inference profile id.
+`GET /ai-gateway/models/certified?provider=bedrock` gives each model's `maker`
+and `regions` (both `null` for other providers); pick `region` from that list.
+`PATCH /ai-gateway/models/:id` with `region` moves the model to another of its
+Regions; a new `vendorModelId` without one keeps the model's Region, which the
+new model must also be served in. Bedrock serves chat and embedding models; it
+does not serve image generation, rerank, Amazon Nova Sonic (speech) or Nova
+Reel (video) yet.
+
+```bash
+curl -s "${auth[@]}" "$BASE/ai-gateway/models/certified?provider=bedrock" | jq '.data[] | {modelId, maker, regions}'
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gateway/models" \
+  -d '{"name":"Claude on Bedrock","type":"third-party","provider":"bedrock",
+       "vendorModelId":"<modelId from certified>","region":"us-east-1","apiKeyId":"'"$KEY_ID"'"}' \
+  | jq '.data'
+```
+
 | Method / path | Does | Scope |
 |---|---|---|
 | `GET /ai-gateway/models/overview` | Counts: `total`, `active`/`deploying`/`stopped`/`failed`, `thirdParty`/`selfHosted`, and `byStatus`, `byType`, `byProvider` rows (`{ <field>, total }`, most first) | `ai-gateway:read` |
 | `GET /ai-gateway/models` | List (`q`, `type`, `status`, `provider`, `modelType`, `limit`, `cursor`, `sort`) | `ai-gateway:read` |
 | `GET /ai-gateway/models/providers` | Distinct third-party providers + counts | `ai-gateway:read` |
-| `GET /ai-gateway/models/certified` | Curated third-party catalog (`provider`, `modelType`, `capability`) | `ai-gateway:read` |
+| `GET /ai-gateway/models/certified` | Curated third-party catalog (`provider`, `modelType`, `capability`); a Bedrock model also has `maker` and `regions` (the AWS Regions it is served in) | `ai-gateway:read` |
 | `GET /ai-gateway/models/prebuilt` | Self-hosted prebuilt templates (`category`, `provider`), each with its `certifiedEnvironment` (`modelType`, `engine`, `port`, `instanceType`, `resources`, a chat model's `contextWindow`, `maxOutputTokens` (the default a model created from it records: a quarter of the context window for vLLM), `maxOutputCeiling` (the most it may be set to: the whole context window for vLLM), `limitsSource`): a deploy records these, never enter them | `ai-gateway:read` |
-| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`) | `ai-gateway:write` |
+| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `region` (Bedrock only, required there), `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`) | `ai-gateway:write` |
 | `GET /ai-gateway/models/:id` | Full model detail; a chat model's `maxOutputCeiling` is the most `maxOutputTokens` may be set to (a vLLM model's context window, a third-party model's certified cap; `null` when nothing records one) | `ai-gateway:read` |
 | `GET /ai-gateway/models/:id/options` | Model options (voices, languages, ...) | `ai-gateway:read` |
-| `PATCH /ai-gateway/models/:id` | Update name/description/parameters/`cache_config`, and a chat model's `maxOutputTokens` up to its `maxOutputCeiling` (the model page's Settings tab sets the same) | `ai-gateway:write` |
+| `PATCH /ai-gateway/models/:id` | Update name/description/parameters/`cache_config`, and a chat model's `maxOutputTokens` up to its `maxOutputCeiling` (the model page's Settings tab sets the same); a Bedrock model's `region` | `ai-gateway:write` |
 | `DELETE /ai-gateway/models/:id/cache` | Clear the model's cached responses (response cache and semantic cache) | `ai-gateway:write` |
 | `DELETE /ai-gateway/models/:id` | Delete the model (409 while anything uses it). A self-hosted model's build, deployment and images go with it; deleting one that is still building or deploying cancels it: the build stops and nothing is deployed | `ai-gateway:write` |
 | `GET /ai-gateway/models/:id/metrics` | Usage/latency metrics | `ai-gateway:read` |
@@ -159,7 +184,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/provider-keys?provider=openai&status=acti
 | `GET /ai-gateway/provider-keys/:id` | Get one (no secret) | `ai-gateway:read` |
 | `PATCH /ai-gateway/provider-keys/:id` | Update | `ai-gateway:write` |
 | `DELETE /ai-gateway/provider-keys/:id` | Delete | `ai-gateway:write` |
-| `POST /ai-gateway/provider-keys/:id/test` | Test the stored key: the gateway lists the provider's models with it (no model is called) | `ai-gateway:read` |
+| `POST /ai-gateway/provider-keys/:id/test` | Test the stored key: the gateway lists the provider's models with it (no model is called). A Bedrock key sends `{"region": "us-east-1"}` (required for Bedrock, refused for any other provider): the Region to test it in | `ai-gateway:read` |
 
 ---
 
