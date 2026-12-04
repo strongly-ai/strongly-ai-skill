@@ -63,8 +63,11 @@ curl -s "${auth[@]}" "$BASE/finops/dashboard" | jq '.data'
 # Trend time series (NOT grouped): window + granularity hourly|daily|monthly
 curl -s "${auth[@]}" "$BASE/finops/costs/trends?window=30d&granularity=daily" | jq '.data'
 
-# Who spent what, as a drill-down: each Organization (Owner), and Strongly
+# Who spent what, as a drill-down: each Organization (Owner), and Strongly.
+# A page at a time, most expensive first: .items is the page (limit, default 50, max 200),
+# .groupCount and .totalCost cover every group, .nextCursor (null on the last page) is the next page's cursor.
 curl -s "${auth[@]}" "$BASE/finops/costs/breakdown?window=30d&groupBy=org" | jq '.data'
+curl -s "${auth[@]}" "$BASE/finops/costs/breakdown?window=30d&groupBy=org&cursor=$NEXT_CURSOR" | jq '.data'
 # ...then one organization's owners, an owner's users, a user's workloads, a workload's components
 curl -s "${auth[@]}" "$BASE/finops/costs/breakdown?window=30d&groupBy=owner&orgId=$ORG" | jq '.data'
 curl -s "${auth[@]}" "$BASE/finops/costs/breakdown?window=30d&groupBy=component&workload=$WORKLOAD" | jq '.data'
@@ -110,7 +113,7 @@ Choosing the right one:
 | `GET /finops/costs/trends` | `window`, `granularity` (`hourly`\|`daily`\|`weekly`\|`monthly`), `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload` | Time series of `{ timestamp, cost }`, each point broken down by `groupBy` when given |
 | `GET /finops/costs/monthly` | `months`, `year` | Monthly entries + average/highest/lowest summary |
 | `GET /finops/costs/daily` | `startDate`, `endDate`, `resourceType` | Daily entries + total/average/trend |
-| `GET /finops/costs/breakdown` | `window`, `groupBy` (`org`\|`owner`\|`user`\|`workload`\|`component`\|`type`\|`namespace`), `orgId`, `ownerId`, `userId`, `resourceType`, `workload`, `namespace` | Per-group `totalCost` + cpu/ram/gpu/storage/network split; the groups add up to the row they open |
+| `GET /finops/costs/breakdown` | `window`, `groupBy` (`org`\|`owner`\|`user`\|`workload`\|`component`\|`type`\|`namespace`), `orgId`, `ownerId`, `userId`, `resourceType`, `workload`, `namespace`, `limit`, `cursor` | Per-group `totalCost` + cpu/ram/gpu/storage/network split, most expensive first, one page at a time (`groupCount` and `totalCost` cover every group; `nextCursor` reaches the next page); the groups add up to the row they open |
 | `GET /finops/costs/top-drivers` | `window`, `limit` | The most expensive workloads, with organization, owner, GPU cost + efficiency |
 | `GET /finops/costs/realtime` | `window` (`1h` default, `6h`, `24h`, `7d`), `namespace` | Each workload's cost over the newest hours the ledger records, through `recordedThrough`; 409 `ledger-not-recorded` when none is |
 | `GET /finops/costs/per-execution` | `window` (default `30d`), `workflowId` | Each workflow's `totalCost`, `runs`, `costPerRun` (null with no run) |
