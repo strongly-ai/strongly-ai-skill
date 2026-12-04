@@ -444,6 +444,16 @@ already a user of the app cannot register. Turn sign-up on only when the user as
 | Allowed domains | `allowedDomains: ["example.com"]` (with either mode) | only those email domains, for sign-ups and invitations |
 | Invitation only (the default) | `signupEnabled: false` | only people an app admin invites |
 
+**MFA for the app's users.** An app user who turns MFA on (their Account, MFA:
+an authenticator app or an emailed code) is asked for the code on the app's own
+sign-in page after the password; the emails and the authenticator entry carry
+the app's name and logo, never Strongly's. `"mfaRequired": true` makes it
+required of every user of the app (off by default): one without MFA sets it up
+right after signing in (`/account/mfa?required=1`), and the app is not served to
+them until they have (the proxy answers a "Set up MFA" page, 403 JSON
+`{ "error": "MFA required", "setupUrl" }` to a non-HTML request). The app's owner,
+collaborators and admins follow the platform's own MFA policy instead.
+
 **App admins.** An app admin is a user whose role in the app is `admin` (the
 `appRole` claim in `X-Strongly-User-Token`). The app's owner is `appRole: "owner"`
 (never `admin`); a platform admin who does not own the app is `appRole: "admin"`. Make someone an app admin on the Permissions tab
