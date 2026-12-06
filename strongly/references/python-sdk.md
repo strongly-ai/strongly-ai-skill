@@ -412,12 +412,16 @@ print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents]) 
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
 client.knowledge.add_member(kb.id, user_id=user_id, role="user")  # search and read; "editor" also changes documents
 client.knowledge.set_visibility(kb.id, "public")  # or "private"; refused for an encrypted one
-# What the agent finds: sections ranked by meaning and keywords together, paged as iterated.
+# What the agent finds: EVERY section the filters select, ranked by meaning and keywords
+# together, paged as iterated. hit.matched says whether a section matches the query; only a
+# matched hit has hit.passage (its own text when short: hit.whole_text True, else the best part).
 search = client.knowledge.agent_search(
     agent_id, "where is the planning meeting", filters={"type": ["notes", "policy"]}, limit=10
 )
 for hit in search:
-    print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.found.keyword, hit.found.semantic)
+    if hit.matched:
+        print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.passage, hit.whole_text)
+print(search.total, search.matched_total)  # sections selected; how many match (0: nothing matches)
 print([(d.document_name, d.status) for d in search.not_included])  # documents NOT searched
 # The same matches ordered by a metadata key instead of best match first (here: newest first).
 newest = client.knowledge.agent_search(

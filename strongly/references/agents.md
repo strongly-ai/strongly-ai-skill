@@ -744,15 +744,28 @@ outline's sections carry `id`.
 - `GET /agents/:id/knowledge`: the catalog. Each knowledge base the agent reads, with every
   readable document's title and summary, and the documents still indexing or failed.
 - `POST /agents/:id/knowledge/search` `{ "query", "filters"?, "sort"?, "limit"?, "cursor"? }`:
-  the sections that best answer the query, in one ranking by meaning and keywords together
-  across all the agent's knowledge bases. `sort` `{ "key", "order": "asc" | "desc" }` orders
+  the agent's sections, best match for the query first, in one ranking by meaning and keywords
+  together across all the agent's knowledge bases. The results are EVERY section the filters
+  select, in rank order, not only those that match: being a result does not mean a section
+  answers the query. Each result says so itself: `matched` is `true` when the section holds
+  the query's words (words like the, to, my, what do not count) or its meaning stands out as
+  near the query, and only a matched result carries `passage`: the section's own text when it
+  is short (`wholeText` `true`), else the part that best matches the query (`wholeText`
+  `false`: read the rest with the section route). Use the results whose `matched` is `true`
+  and judge each by its `passage`, not its title. `meta.matchedTotal` is how many sections
+  match the query in the whole ranking, the same on every page: `0` means nothing in the
+  knowledge bases matches the query, however many results there are. `sort`
+  `{ "key", "order": "asc" | "desc" }` orders
   the same sections by that metadata key instead (`{ "key": "date", "order": "desc" }` for the
   newest first): sections without the key come last in both orders, equal values keep the
-  order of relevance, and `meta.total` is unchanged. Each result has `baseId`, `knowledgeBaseName`,
+  order of relevance, and `meta.total` and `meta.matchedTotal` are unchanged. Each result has
+  `baseId`, `knowledgeBaseName`,
   `documentId`, `documentName`, `sectionId`, `title`, `path` (the titles of the sections
-  above it), `pages`, `summary`, `metadata`, `score` and `found` (`keyword` / `semantic`: its
-  rank on each side, `null` where that side did not find it). Paged like a list: `data` is
-  the page, `meta.total` how many sections matched, and `meta.nextCursor`, sent back as
+  above it), `pages`, `summary`, `metadata`, `score`, `found` (`keyword` / `semantic`: its
+  rank on each side, `null` where that side did not find it), `matched` and, when it matched,
+  `passage` and `wholeText`. Paged like a list: `data` is
+  the page, `meta.total` how many sections the filters select (all of them are results), and
+  `meta.nextCursor`, sent back as
   `cursor` with the same query, filters and sort, returns the next page (`null` on the last;
   `limit` defaults to 50, maximum 200). A cursor is opaque and good only for the caller it
   was given to; sent with another sort (or none) it answers `400`. If the documents or the ranking changed since it was given the call answers
@@ -845,12 +858,15 @@ A share's `scope` takes it the same way, in its one condition or in each conditi
 **Search or full read?** Tell the agent (in its instructions) which to reach for:
 
 - **Search** when the answer sits in a few places: a fact, a definition, a policy, "what does
-  the contract say about termination". It is fast and returns the best matches; read the
-  top sections and answer. Page further only when the first page was not enough.
+  the contract say about termination". It is fast and puts the best matches first; answer
+  from the results whose `matched` is true, by their `passage` (read the section when
+  `wholeText` is false). `matchedTotal` 0 means nothing matches: say so or try the documents'
+  own words. Page further only while matched results keep coming.
 - **Full read** when the answer depends on everything: "list every medication ever
   prescribed", "which contracts renew this year", "how many visits mention headaches",
   anything that asks for all, every, how many, or a comparison across the collection. A
-  search would return only the best matches and miss the rest. The full read takes longer
+  search only ranks the sections and shows a passage of each match; it reads none of them
+  for the question. The full read takes longer
   and uses the index model once per section, so narrow it with `filters` whenever the
   question allows (a type, a date range), and always read until `nextCursor` is `null`
   before answering; report `failed` sections as not read rather than as empty.
@@ -873,7 +889,7 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/redeploy"
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"query":"where is the planning meeting","filters":{"type":"notes"},"limit":5}' \
-  "$BASE/agents/$AGENT_ID/knowledge/search" | jq '.data[] | {documentName, title, pages, score}'
+  "$BASE/agents/$AGENT_ID/knowledge/search" | jq '.data[] | select(.matched) | {documentName, title, pages, score, passage}'
 ```
 
 `GET /library/knowledge-bases` lists the ones you can use (cursor-paged: `limit`, `cursor` from
