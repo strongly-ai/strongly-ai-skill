@@ -805,7 +805,9 @@ outline's sections carry `id`.
   `false`: read the rest with the section route). Use the results whose `matched` is `true`
   and judge each by its `passage`, not its title. `meta.matchedTotal` is how many sections
   match the query in the whole ranking, the same on every page: `0` means nothing in the
-  knowledge bases matches the query, however many results there are. `sort`
+  knowledge bases matches the query, however many results there are. `meta.matchedNotShown`
+  is how many matched sections rank after this page: more than `0` means more matches are on
+  the following pages. `sort`
   `{ "key", "order": "asc" | "desc" }` orders
   the same sections by that metadata key instead (`{ "key": "date", "order": "desc" }` for the
   newest first): sections without the key come last in both orders, equal values keep the
@@ -912,7 +914,8 @@ A share's `scope` takes it the same way, in its one condition or in each conditi
   the contract say about termination". It is fast and puts the best matches first; answer
   from the results whose `matched` is true, by their `passage` (read the section when
   `wholeText` is false). `matchedTotal` 0 means nothing matches: say so or try the documents'
-  own words. Page further only while matched results keep coming.
+  own words. Page further only while matched results keep coming: `matchedNotShown` above 0
+  means more matches are on the following pages.
 - **Full read** when the answer depends on everything: "list every medication ever
   prescribed", "which contracts renew this year", "how many visits mention headaches",
   anything that asks for all, every, how many, or a comparison across the collection. A

@@ -422,6 +422,7 @@ for hit in search:
     if hit.matched:
         print(hit.document_name, hit.title, hit.pages, hit.metadata, hit.passage, hit.whole_text)
 print(search.total, search.matched_total)  # sections selected; how many match (0: nothing matches)
+print(search.matched_not_shown)  # matches ranked after the last page fetched (>0: more to read)
 print([(d.document_name, d.status) for d in search.not_included])  # documents NOT searched
 # The same matches ordered by a metadata key instead of best match first (here: newest first).
 newest = client.knowledge.agent_search(
