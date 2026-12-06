@@ -397,6 +397,40 @@ answer). Each run's plan is kept on the run record (sealed on agents that encryp
 conversations). An object sent replaces the stored one whole, unknown keys are refused,
 `null` removes it; a running agent applies it on redeploy. Write `guidance` as what each
 source holds and when to use each or both, never example values.
+`retrievalPlanning.coreTools` (tool names, each once) are offered on every chat turn, in
+that order, after the runtime's own tools (checked against the agent's tools at start).
+The planner adds the tools of its planned calls and, as `offerTools`, the tools that act
+the turn needs; the set is fixed for the turn and never exceeds the per-turn cap
+(`AGENT_MAX_TOOLS_PER_TURN`): a plan naming more fails the run as a schema violation, and
+`find_tools` adds matches only while there is room (past it: `tool_limit_reached`,
+naming the tools offered).
+
+**Tool-definition standard** (every agent tool: built-in families, runtime, MCP and app
+tools, workflow tools). Name `<source>_<verb>[_<object>]`, lowercase snake_case, unique
+across the agent's sources. Description in four parts: `Returns:`, `Use when:`,
+`Use instead:` (neighbouring tools by name), `Limits:`; 120 to 1,200 characters; no
+example values, no digits except in format names, no emphasis. Every parameter
+described (unit, format, or the tool whose result supplies the id); closed sets as
+`enum`; dates `format: date|date-time`; ids an anchored `pattern`; no `default`, no
+`examples`, no `oneOf/allOf/not`, no length or number bounds, no `maxItems` (state a
+bound in words, check it in the handler). The agent sends lint-clean tools strict (all
+properties required, optional ones `[T, "null"]`, nulls removed before the handler) and
+validates every call's arguments first. A value the run knows is declared, not asked:
+`"x-strongly-inject": "subject"|"user"|"agent"|"thread"|"organization"` with
+`"x-strongly-otherwise": "ask"|"none"`; the model never sees it, MCP calls also get
+`X-Strongly-Agent-Subject` and the like. Results: lists/searches
+`{data, page:{total, returned, nextCursor}, truncated, source, notes}`, gets
+`{data, source, notes}`; errors `{error:{code, message, field, validValues, useInstead}}`.
+Saving an agent or workflow that adds or changes a tool with an error finding is
+`400 validation-error` (one `errors[]` entry per finding); unchanged tools keep only
+warnings; `503` when the AI gateway cannot lint. The running agent writes its **tool
+report** at start: `GET /agents/:id/tool-report` (`agents:read`; STAN
+`get_agent_tool_report`; SDK `agents.get_tool_report(agent_id)`) ->
+`{agentId, reportedAt, toolCount, errorCount, warningCount, findings:[{tool, rule,
+severity, path, message}]}`; `PUT` is the agent's own runtime only (by its agent
+identity). Preference keys: `builtInTools.preferences.keys: [{key, description,
+values?}]` makes `set_preference` take only those keys and values (none declared: free
+text, a report warning).
 Inside a run the context is compacted again whenever it nears the budget, and once
 more (to a fifth; `window`: half dropped) when the model reports an overflow; summaries use the headings
 Goal, State, Next, Resources. A newer read of the same thing (same tool, same
