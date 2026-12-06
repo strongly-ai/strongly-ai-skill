@@ -243,6 +243,7 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 
 `PATCH /agents/:id/config` accepts `personality`, `operatingPromptId`, `stanAware`
 (boolean, `false` by default; `GET` returns it), `contextPolicy`,
+`retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron`, `heartbeatTimezone`,
 `maxIterations` (an optional step limit per run, a positive integer; not set by
 default, when the agent takes as many steps as the task needs and stops at its
@@ -380,6 +381,22 @@ lower, never above the model's window. An agent cannot use a model that has no c
 one whole: send `{ "kind": ..., "keepRecent": ... }` without `tokenBudget` to clear a stored budget, or
 `"contextPolicy": null` to remove the whole policy (window, keepRecent 20, no budget). A large tool result is summarised in parts sized by the
 model's window, several at once.
+`retrievalPlanning` (off unless set; portal: Agent Settings, Knowledge tab; SDK
+`agents.update_config(agent_id, retrieval_planning={...})`, `False` removes it) is
+`{ enabled (required), sources (1+ unique short names the agent declares for where its
+answers come from; required when enabled), modelId (absent = the agent's own model; must
+support structured output, else 400 validation-error), guidance (up to 600 characters),
+maxRounds (1 or 2; absent = 1) }`. Before each chat answer one structured call to the
+planning model rewrites the question to stand alone, picks which `sources` to use, and
+plans read-only tool calls and skills to load; the agent runs those calls at once and
+hands the results to the answer model, which may still call more tools. Tools that
+change or send anything are never planned. With `maxRounds: 2` the planner may add one
+more set of calls after seeing the first results. Heartbeats and tasks are not planned.
+If planning fails the run fails with `retrieval planning: <reason>` (no unplanned
+answer). Each run's plan is kept on the run record (sealed on agents that encrypt
+conversations). An object sent replaces the stored one whole, unknown keys are refused,
+`null` removes it; a running agent applies it on redeploy. Write `guidance` as what each
+source holds and when to use each or both, never example values.
 Inside a run the context is compacted again whenever it nears the budget, and once
 more (to a fifth; `window`: half dropped) when the model reports an overflow; summaries use the headings
 Goal, State, Next, Resources. A newer read of the same thing (same tool, same
