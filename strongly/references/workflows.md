@@ -102,6 +102,22 @@ is a JSON string, so add a `json-parser` node with `inputMappings
 {"text": "data.response"}`: its output `data` is the parsed object, so
 downstream nodes read `data.<field>`.
 
+To check extracted items against their sources before loading them, use
+`source-verification` (read its schema and README first). It calls no model: its
+`config.operation` steps wrap the platform's nodes. `plan` (inputs `itemsFile`,
+`sourcesFile`, optional `previousFile`: JSONL paths in run storage) runs the exact
+checks and outputs `data.items`, one loop item per judge call -> `loop` over them ->
+`llm` (userPrompt, systemPrompt, responseFormat and, when present, temperature mapped
+from `data.currentItem.*`; leave the llm's `defaultTemperature` unset) -> `retry` ->
+`answer` (asks again once through `data.reask`) -> `kept` -> merge -> `collect`
+(`verdictsFile`, `totals`, `counts`). `plan` needs `config.model` (the judge:
+certified strict json_schema) and `config.producingModel` (the model that produced
+the items; the same model as judge is refused, another model of the same vendor is
+fine). Temperature 0 is sent only to a judge certified to accept one. Set
+`config.selfAgreement` (share of calls, 0 < s <= 1) to judge a sample twice
+(`pass: 2` loop items); `collect` then outputs `selfAgreement` (`rate`,
+`disagreedItemIds`); plan such a run without `previousFile`.
+
 A `code` node can log its own run metrics: `metric(name, value, unit)` in its
 Python (e.g. `metric("values redacted", n, "count")`) records a span metric with
 the node as source, shown in the run's Execution Metrics. `value` is a finite
