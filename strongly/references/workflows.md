@@ -116,7 +116,15 @@ the items; the same model as judge is refused, another model of the same vendor 
 fine). Temperature 0 is sent only to a judge certified to accept one. Set
 `config.selfAgreement` (share of calls, 0 < s <= 1) to judge a sample twice
 (`pass: 2` loop items); `collect` then outputs `selfAgreement` (`rate`,
-`disagreedItemIds`); plan such a run without `previousFile`.
+`disagreedItemIds`); plan such a run without `previousFile`. Every loop item and
+answer carries `planFile`, so `collect` after the merge reads the plan from the
+answers; when `plan` leaves no calls (`data.counts.calls == 0`) route a conditional
+straight to `collect` with `planFile <- data.planFile`. `plan` also outputs
+`data.report` (counts and item ids only: items per kind, verdicts settled per layer,
+`toJudge`, `batches`, `estimatedTokens`, `deterministicFails`); end a run after `plan`
+for a dry run that calls no model. For C-CDA sources, `ccda-parser` records carry a
+`locator`; the same node given `{file, locators, maxChars?}` returns each located
+element's source text (`data.located`) to hand the judge as the item's source.
 
 A `code` node can log its own run metrics: `metric(name, value, unit)` in its
 Python (e.g. `metric("values redacted", n, "count")`) records a span metric with
