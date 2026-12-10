@@ -218,6 +218,18 @@ reference, "An agent for each user").
   read-only) or not (the user's own).
 - A base can't be deleted while it has clones (or while an app clones it):
   422 `resource-in-use`. A second clone of the same base is 409 `conflict`.
+- To put a user on another base, MOVE their clone, never delete and re-clone
+  (deleting deletes their per-user layer): `POST /agents/:id/move {baseAgentId}`
+  by the clone's user (an app with the user's X-Strongly-User-Token), onto a
+  base they may clone. The clone keeps its id and every record keyed to it
+  (memories, rules, skills, prompts, tasks/reminders, threads, preferences,
+  artifacts, knowledge bases, add-on spaces) and takes the new base's official
+  layer by a sync (running clones redeployed). Answers the clone with `moved`
+  (false when already on that base) and `sync {synced, failed}`. 400
+  `validation-error` when one base seals conversations and memory per person
+  (`encryptConversations`) and the other does not; 409 `conflict` when the user
+  already has a clone of the new base. STAN tool `move_agent_clone`; SDK
+  `agents.move(agent_id, base_agent_id)`.
 
 **Library versions (every agent).** An agent reads the latest version of each
 Library item it uses unless pinned: `GET /agents/:id/library-references` lists
