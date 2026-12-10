@@ -665,7 +665,9 @@ ChatGPT (connectors), signs in on the app's branded page, approves the client
 on a consent page that lists the scopes, and the client then sees only that
 user's data. The platform runs the OAuth 2.1 server (PKCE S256, DCR and Client
 ID Metadata Documents, rotating refresh tokens) and checks every request at
-`<platform>/mcp/apps/<appId>` before forwarding it to the app's MCP path.
+the server URL (`serverUrl`: the app's MCP path on the app's own address,
+`https://<slug>.<apps domain><path>`; `<platform>/mcp/apps/<appId>` where apps
+open on the platform's address) before forwarding it to the app's MCP path.
 Needs branded sign-in; only the owner or a platform admin changes it.
 
 ```bash
