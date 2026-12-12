@@ -303,39 +303,63 @@ merge it by hand in the clone (remove the conflict markers); `GET
 merge, or `POST /workspaces/:id/sync/abort {volumeId}` to cancel it. Ask the user
 which version to keep; never pick for them.
 
-**Data conflicts.** A Sync of `data/` is a merge. A data file this workspace
-changed, deleted or renamed that someone else also saved or deleted since the
-workspace last saw it is not saved: nothing is overwritten, every other file is
-saved as usual, and the file waits for a decision. The sync's `result.data` then
-carries `conflicts: [{path, kind, theirs: {version, deleted, updatedBy, updatedAt},
-movedTo?}]`, and the workspace's `syncStatus` is `"conflict"` (as for a code
-conflict). `GET /workspaces/:id/sync/conflicts` lists them per volume in
-`data.files: [{path, kind, theirs: {version, deleted, updatedBy, updatedByName?,
-updatedAt}, mine?: {size, mtime}, movedTo?, choices}]` (or `dataError` if they could
-not be read). `kind` is what this workspace did: `changed` (wrote the file), `moved`
-(renamed a stored file onto this name) or `deleted` (deleted it, or renamed it away;
-`movedTo` is then its new name). `theirs` is what the volume has now; `deleted:
-true` means someone deleted the file. `choices` is `["override", "rename"]` for
-changed and moved, `["override", "keep"]` for deleted. Decide each file with
-`POST /workspaces/:id/sync/resolve {volumeId, path, area: "data", take}`:
+`resolve_workspace_sync_conflict` (`POST .../sync/resolve`) and
+`list_workspace_sync_conflicts` (`GET .../sync/conflicts`) are for these code
+merges only; they know nothing of data conflicts.
 
-- `take: "override"`: the workspace's file is saved as the next version (the other
-  version stays in the file's version history); for a deleted file, the deletion is
-  made anyway.
-- `take: "rename", name: "<path relative to data/>"`: the workspace's file is saved
-  under that new name, and the volume's version shows under the original name.
-- `take: "keep"` (deleted files only): the deletion is taken back and the volume's
-  version shows.
+**Data conflicts.** A workspace works on `data/` like a regular folder; nothing
+reaches the volume until a Sync, so a Sync is the only point a data conflict can
+happen. A data file this workspace changed, deleted or renamed that someone else
+also saved or deleted on the volume since the version the workspace worked from
+is not saved: nothing is overwritten, and every other file is saved as usual.
+Nothing about the conflict is kept after that sync. Data conflicts leave the
+workspace's `syncStatus` `"unsynced"` (only a code merge makes it `"conflict"`).
 
-The answer lists the volume's data files still to decide (`volumes[0].data.files`),
-or `volumes[0].error` with the reason (the new name exists, the file is open). A
-choice takes effect at the next Sync, so sync again after deciding. A conflict
-nobody decides stays: nothing of that file is saved and the next Sync reports it
-again. Show the user each file with who changed it and when, and ask which choice
-to take (and the new name for `rename`); never pick for them. Without `area`, the
-route decides a code file as above (`area: "code"` is the default). Also: a file
-another workspace deleted from the volume goes from this workspace too at the next
-Sync, if this workspace had not changed it.
+1. Read the ended sync with `get_workspace_sync` (`GET
+   /workspaces/:workspaceId/syncs/:id`). Each volume's `result.data.conflicts` is
+   `[{path, kind, theirs: {version, deleted, updatedBy, updatedByName?, updatedAt},
+   mine?: {size, mtime}, movedTo?, suggestedName, choices}]`. `kind` is what this
+   workspace did: `changed` (wrote the file), `moved` (renamed a stored file onto
+   this name) or `deleted` (deleted it, or renamed it away; `movedTo` is then its
+   new name). `theirs` is what the volume has now; `deleted: true` means someone
+   deleted the file. `suggestedName` is a name no file has (`report.csv` becomes
+   `report-mine.csv`). `choices` lists the `take` values accepted for that file.
+2. ASK THE USER what to do with each file. Show the path, who changed it on the
+   volume and when, and the choices: for a changed or moved file, override, save
+   with a different name (offer `suggestedName`, let them change it), or leave it;
+   for a deleted file, delete anyway, keep the file, or leave it. Never choose for
+   them, and never pick a default to save time.
+3. Call `sync_workspace` (`POST /workspaces/:id/sync`) with `dataChoices`, one
+   item per file the user decided: `{volumeId, path, take, name?, version}`, where
+   `version` is the `theirs.version` you showed them.
+   - `take: "override"`: the workspace's file is saved as the next version (theirs
+     stays in the file's version history); for a file the workspace deleted, the
+     deletion is made.
+   - `take: "rename", name: "<path relative to data/>"`: the workspace's file is
+     saved under that new name; the volume's version stays under the original name.
+   - `take: "keep"` (only a file the workspace deleted or moved away): the deletion
+     is taken back and the volume's version shows.
+4. Read that sync too. `result.data.choiceErrors: [{path, error}]` lists choices
+   refused (the new name exists, or the file changed on the volume again since the
+   version shown); such a file is in `conflicts` again with the new `theirs`. Ask
+   the user again; do not retry on their behalf.
+
+A file the user leaves undecided gets no item: it stays unsaved in the workspace
+and the next Sync checks it again. Version history keeps every version; a choice
+only decides which one is the latest. `sync_workspace` answers `409`
+`data-conflicts-locked` while someone else is deciding data conflicts on one of
+those volumes in the dashboard: tell the user and try again once they are done.
+Also: a file another workspace deleted from the volume goes from this workspace
+too at the next Sync, if this workspace had not changed it.
+
+**Uploads to a volume.** `PUT /volumes/:id/data/files/content` takes an optional
+`baseVersion` (the file's version you started from; `0` means no such file).
+If the file has another version on the volume now, nothing is written and the
+answer is `409` with `code: "data-conflict"` and `conflict: {path, kind, theirs,
+suggestedName, choices}`. Ask the user: override (upload again with `baseVersion`
+= `theirs.version`, or `0` when `theirs.deleted`), save under another name (such
+as `suggestedName`), or cancel. Without `baseVersion` the upload writes over
+whatever version is there.
 
 **Job runs and apps.** Nobody Syncs a job run or an app, and both use volumes the
 same way: `code/` is mounted read-only (the code as last synced; writing there
