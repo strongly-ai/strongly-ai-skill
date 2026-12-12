@@ -303,6 +303,40 @@ merge it by hand in the clone (remove the conflict markers); `GET
 merge, or `POST /workspaces/:id/sync/abort {volumeId}` to cancel it. Ask the user
 which version to keep; never pick for them.
 
+**Data conflicts.** A Sync of `data/` is a merge. A data file this workspace
+changed, deleted or renamed that someone else also saved or deleted since the
+workspace last saw it is not saved: nothing is overwritten, every other file is
+saved as usual, and the file waits for a decision. The sync's `result.data` then
+carries `conflicts: [{path, kind, theirs: {version, deleted, updatedBy, updatedAt},
+movedTo?}]`, and the workspace's `syncStatus` is `"conflict"` (as for a code
+conflict). `GET /workspaces/:id/sync/conflicts` lists them per volume in
+`data.files: [{path, kind, theirs: {version, deleted, updatedBy, updatedByName?,
+updatedAt}, mine?: {size, mtime}, movedTo?, choices}]` (or `dataError` if they could
+not be read). `kind` is what this workspace did: `changed` (wrote the file), `moved`
+(renamed a stored file onto this name) or `deleted` (deleted it, or renamed it away;
+`movedTo` is then its new name). `theirs` is what the volume has now; `deleted:
+true` means someone deleted the file. `choices` is `["override", "rename"]` for
+changed and moved, `["override", "keep"]` for deleted. Decide each file with
+`POST /workspaces/:id/sync/resolve {volumeId, path, area: "data", take}`:
+
+- `take: "override"`: the workspace's file is saved as the next version (the other
+  version stays in the file's version history); for a deleted file, the deletion is
+  made anyway.
+- `take: "rename", name: "<path relative to data/>"`: the workspace's file is saved
+  under that new name, and the volume's version shows under the original name.
+- `take: "keep"` (deleted files only): the deletion is taken back and the volume's
+  version shows.
+
+The answer lists the volume's data files still to decide (`volumes[0].data.files`),
+or `volumes[0].error` with the reason (the new name exists, the file is open). A
+choice takes effect at the next Sync, so sync again after deciding. A conflict
+nobody decides stays: nothing of that file is saved and the next Sync reports it
+again. Show the user each file with who changed it and when, and ask which choice
+to take (and the new name for `rename`); never pick for them. Without `area`, the
+route decides a code file as above (`area: "code"` is the default). Also: a file
+another workspace deleted from the volume goes from this workspace too at the next
+Sync, if this workspace had not changed it.
+
 **Job runs and apps.** Nobody Syncs a job run or an app, and both use volumes the
 same way: `code/` is mounted read-only (the code as last synced; writing there
 fails), `data/` opens at its latest version, read and write, and every file
