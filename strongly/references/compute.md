@@ -379,11 +379,14 @@ refused (400 naming it as a project volume). To use project data there, copy it
 to a shared volume first.
 
 **Share.** Share a volume (read or write) through the unified sharing model: the
-share sets whether the sharee may write its **data**; a shared project volume's
-code is read-only to them. On a single-tenant installation it also works across
-organizations (a sharee in another org reads the code half and reads or writes the
-data half from their own workspace, with no extra credential setup); on a
-multi-tenant installation a volume is shared only within its organization.
+share sets whether the sharee may write its **data**. A shared volume shared with
+someone is theirs to choose anywhere (any project's workspaces and jobs, apps,
+fine-tuning, AutoML, Data Forge); a project's volume shared with someone is used
+only inside its own project, never mounted elsewhere. On a single-tenant
+installation sharing also works across organizations (a sharee in another org
+reads or writes the data from their own workspace, with no extra credential
+setup); on a multi-tenant installation a volume is shared only within its
+organization.
 
 **POSIX on `data/`.** The mount keeps a file's mode (`chmod`; a folder's when it
 is not `755`), symbolic links (relative or absolute) and a file's modification
@@ -555,6 +558,6 @@ DB attached to a session-deployed app needs the connect-then-redeploy step above
 - [ ] Attach a Ray / Dask / Spark cluster via the `cluster` object on `POST /workspaces`, not a separate endpoint.
 - [ ] A size is the whole workload (helpers come out of it); check `GET /compute/pools` `allowedSizes` (`maxCpu`, `maxMemoryGib`, `maxDiskGib`, `maxGpus`) before a large size, since a bigger one is refused 400.
 - [ ] Pre-warm a pool with a valid `workloadType` and `count` in 1-5.
-- [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume; shared code is read-only. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and each shared volume at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a shared project volume) on its next start, with nothing to attach.
+- [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume. A project's volume is used only in its own project (a grant lets people work with it there, never elsewhere); a shared volume is usable anywhere (any project's workspaces and jobs, apps, fine-tuning, AutoML, Data Forge) by its owner and the people it is shared with. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and the shared volumes chosen for it (`sharedVolumeIds`) at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a volume kept from a deleted project) on its next start.
 - [ ] Code sessions: send natural-language tasks (not raw shell) to the assistant terminal; login uses the user's own Claude account; deploy an app via `/code-sessions/:id/deploy` and see `references/apps.md`.
 - [ ] A code-session deploy wires NO services: to add a database afterwards, add the addon id to the app (`connect/:appId` or `PATCH /apps/:id {addons}`) AND redeploy so `STRONGLY_SERVICES` regenerates; or declare it up front (`/apps/upload` `metadata={"addons":[...]}`, or `deploy.json` for a wizard deploy). The app reads the connection from `STRONGLY_SERVICES`.

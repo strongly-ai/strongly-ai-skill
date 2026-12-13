@@ -258,9 +258,8 @@ An app builds from one of three **sources**, then deploys the built image:
 ### From a workspace's volume (recommended when you built it in a workspace)
 
 A workspace mounts its project volume's code at `/volumes/local/<project name>/code`
-(the code you write; a shared project volume's code under `/volumes/shared/` is
-read-only, and a shared volume created on its own holds data only, with no code to
-build). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
+(the code you write; a shared volume under `/volumes/shared/` holds data only,
+with no code to build). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
 
 ```bash
 # 1) Save the code to the volume: the workspace's Sync (commits and pushes the
