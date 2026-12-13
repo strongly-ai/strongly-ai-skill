@@ -236,17 +236,20 @@ monthly | cron`; the schedule runs at local times in the agent's zone
 `dueLocal`: a local date-time with NO offset (`"YYYY-MM-DDTHH:mm"` or
 `"YYYY-MM-DDTHH:mm:ss"`), converted with the agent's zone. Use it for any time a
 person said ("Tuesday at 3 pm"). `dueAt` is for machine callers and must be
-RFC 3339 with `Z` or an offset (`"2026-12-15T21:00:00Z"`,
-`"2026-12-15T15:00:00-06:00"`); one without is `400 validation-error` pointing to
+RFC 3339 with seconds and `Z` or an offset (`"2026-12-15T21:00:00Z"`,
+`"2026-12-15T15:00:00-06:00"`; `"2026-12-15T21:00Z"` has no seconds and is
+refused); one without an offset is `400 validation-error` pointing to
 `dueLocal`, as is an unparsable time, sending both, or a `dueLocal` that does not
 exist in the zone (skipped by a daylight-saving change, e.g. 02:30 on the
 spring-forward day). A local time that happens twice (the fall-back hour) takes
-the first one. `recurrence.until` is RFC 3339 with `Z` or an offset too. Every
+the first one. `recurrence.until` is RFC 3339 with seconds and `Z` or an offset too. Every
 task response adds `timezone` (the agent's current zone), `dueLocal` and
 `nextDueLocal` (`dueAt` / `nextDueAt` in that zone, `"YYYY-MM-DDTHH:mm:ss"`)
 beside the UTC `dueAt` / `nextDueAt`. When the agent's zone changes, its open
-recurring tasks are re-timed (daily 08:00 stays 08:00 local); one-off tasks
-keep their moment in time.
+recurring tasks are re-timed keeping their place: the occurrence each waits for
+keeps its local date and time in the new zone (daily 08:00 stays 08:00 local; a
+skipped occurrence stays skipped; a schedule that starts in the future still starts
+on its date); one-off tasks keep their moment in time.
 
 **For any repeating schedule set `recurrence` and leave `dueLocal`/`dueAt`
 empty; use `dueLocal` (or `dueAt`) only for a single one-off time.** "Remind me
@@ -284,7 +287,7 @@ curl -s -X POST "${auth[@]}" "$BASE/primitives/tasks/<id>/claim" -H 'Content-Typ
 
 Checklist:
 - [ ] Repeating schedule => `recurrence` (no `timezone` in it: it runs in the agent's zone), no `dueLocal`/`dueAt`.
-- [ ] One-off time a person said => `dueLocal` (no offset); `dueAt` only with `Z` or an offset; never both.
+- [ ] One-off time a person said => `dueLocal` (no offset); `dueAt` only with seconds and `Z` or an offset; never both.
 - [ ] Poll `GET /primitives/tasks?dueOnly=true` to find work ready to run; `claim` before executing.
 - [ ] `complete` a recurring task to advance it; `end-recurrence` to stop it.
 
