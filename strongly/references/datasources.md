@@ -255,8 +255,9 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/projects/-/generations/$G_ID" 
 Review the pairs (`GET .../pairs`, filter by `status`/`quality_min`/`difficulty`),
 edit or accept/reject them (`PATCH /ai-gateway/data-forge/projects/-/pairs/:id`, or
 `POST .../pairs/bulk-action` with `action` + `pair_ids`), then export the accepted
-set (`POST .../export` with a `format` such as `jsonl`) and fetch the versioned
-result (`GET .../export/:version`). `GET .../analytics` gives status/quality/
+set (`POST .../exports` with a `format` such as `jsonl`, and `volumeId` of a SHARED
+volume or `newVolumeName`; a project volume is refused with 400 naming it as a
+project volume) and fetch the versioned result (`GET .../exports/:version`). `GET .../analytics` gives status/quality/
 difficulty distributions; `GET .../generations/:id/logs` helps debug a stalled run.
 
 ---

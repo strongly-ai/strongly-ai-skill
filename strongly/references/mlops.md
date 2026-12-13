@@ -49,9 +49,11 @@ fine-tuned model stands up a self-hosted gateway endpoint (see
 ## 1. AutoML  (scope `ml-workbench:read` / `ml-workbench:write`)
 
 Point AutoML at a CSV and a target column; it trains and ranks models with
-AutoGluon, then you deploy the winner. The dataset can be a project **dataset
-volume**, an uploaded file, an `s3://` path, or a CSV imported from an
-object-storage data source.
+AutoGluon, then you deploy the winner. The dataset can be a **shared volume**
+file, an uploaded file, an `s3://` path, or a CSV imported from an
+object-storage data source. Dataset and output volumes must be SHARED volumes:
+a project volume is refused (400 naming it as a project volume); project
+volumes are used only inside their project.
 
 | Method + path | Does | Key params |
 |---|---|---|
@@ -91,7 +93,11 @@ the rows `metrics.feature_importance_rows` names, which the model was not traine
 `hardware`. `hardware` is an object and has NO default: it must include
 `cpu_count`, `memory_gb`, `disk_gb` (numbers); `gpu_count`, `gpu_type`, `use_spot` (spot capacity) and `spot_fallback` (default true: on-demand when no spot is available)
 optional. Optional:
-`datasetFile` (when a volume has more than one file), `featureColumns`,
+`datasetFile` (when a volume has more than one file), `datasetVersion` (integer
+>= 1: the dataset file version to train on; default its newest version at
+creation. The job records it as `datasetVersion`, reads only that version even
+after a restart, and pins the versions of the image files an image dataset refers
+to; a deployed model serves exactly the file versions its training saved), `featureColumns`,
 `problemType` (`tabular`|`multimodal`|`timeseries`), `predictorType`
 (`auto`|`BinaryClassifier`|`MultiClassifier`|`Regressor`), `preset`
 (`medium_quality` default, `good_quality`, `high_quality`, `best_quality`,
@@ -206,7 +212,7 @@ nothing is made. Rows are never cut; shorten or split them, or raise the max.
 | `POST /ai-gateway/fine-tuning/recommend` | Recommend a config | `baseModel`, `useCase?`, `datasetSize?` |
 | `POST /ai-gateway/fine-tuning-jobs/validate` | Pre-flight validation | `baseModel`, `method`, `hardware?`, `methodConfig?` |
 | `GET /ai-gateway/fine-tuning-jobs` | List jobs | `q`, `status`, `baseModel`, `limit`, `cursor`, `sort` |
-| `POST /ai-gateway/fine-tuning-jobs` | Create a job. `trainingDataset` is a file in a volume (`volumeId` + `volumeFilePath`), or an `hf://org/dataset` id or https URL with `volumeId` (required: the writable volume the dataset is saved to; a Hugging Face dataset lands under `datasets/huggingface/` there as the job starts). Rows are never cut: a row over `dataset.cutoffLength` (2048) stops the job as `validation_failed`, the rows named in its validation logs | `name`, `baseModel`, `trainingDataset`, `volumeId?`, `volumeFilePath?`, `outputVolumeId` or `outputVolumeName`, `environment.gpuType`, `dataset?`, `description?` |
+| `POST /ai-gateway/fine-tuning-jobs` | Create a job. `trainingDataset` is a file in a volume (`volumeId` + `volumeFilePath`), or an `hf://org/dataset` id or https URL with `volumeId` (required: the writable volume the dataset is saved to; a Hugging Face dataset lands under `datasets/huggingface/` there as the job starts). Rows are never cut: a row over `dataset.cutoffLength` (2048) stops the job as `validation_failed`, the rows named in its validation logs | `name`, `baseModel`, `trainingDataset`, `volumeId?`, `volumeFilePath?`, `datasetVersion?`, `outputVolumeId` or `outputVolumeName`, `environment.gpuType`, `dataset?`, `description?` |
 | `GET /ai-gateway/fine-tuning-jobs/:id` | Full job (live-synced) | path `id` |
 | `GET /ai-gateway/fine-tuning-jobs/:id/status` | Lifecycle view (live-synced) | path `id` |
 | `GET /ai-gateway/fine-tuning-jobs/:id/metrics` | Training metrics | path `id` |
@@ -217,8 +223,13 @@ nothing is made. Rows are never cut; shorten or split them, or raise the max.
 | `POST /ai-gateway/fine-tuning-jobs/:id/deploy` | Deploy the trained model as a self-hosted endpoint; served at `maxTokens` context length, default the base model's context window (required when its HF config records none) | path `id` |
 
 `baseModel` must be an id from `/base-models` (e.g. `Qwen/Qwen2.5-7B-Instruct`): any other is refused (400);
-`trainingDataset` is a prepared file (JSONL from a Data Forge export, a project
-volume file path, or a URL/dataset id). Fine-tuning trains on NVIDIA GPUs only:
+`trainingDataset` is a prepared file (JSONL from a Data Forge export, a shared
+volume file path, or a URL/dataset id). Every volume (`volumeId`, `dataset.urlVolumeId`,
+`outputVolumeId`) must be a SHARED volume: a project volume is refused (400
+naming it as a project volume). `datasetVersion` (integer >= 1, optional) pins the
+dataset file version to train on (default: its newest version at creation); the
+job records it as `datasetVersion`, reads only that version even after a restart,
+and a deployed model serves exactly the file versions its training saved. Fine-tuning trains on NVIDIA GPUs only:
 `environment.gpuCount` is 1 to 8 (default 1); `0` is refused (400). `environment.gpuType` is
 required: one of `GET /compute/gpu-options` (any other, or none, is a 400). Recommended flow:
 `recommend` -> `validate-config` -> `create` -> poll -> `deploy`.

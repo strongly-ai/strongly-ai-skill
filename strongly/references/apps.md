@@ -281,9 +281,9 @@ until [ "$(curl -s "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/syncs/$SYNC_ID" 
 #    when the app is the whole code. The app needs a size: environmentId, or cpu + memory.
 #    The size is the whole pod: it must be more than the platform's share beside the app
 #    (GET $BASE/apps/minimum-size: platform, or withVolumes when it mounts volumes).
-#    To give the app the volume's data too (its data/ at
-#    /volumes/local/<name>/data while the volume is not shared, or
-#    /volumes/shared/<name>/data once it is), also pick the volume in "volumes" and set a
+#    To give the app data, pick SHARED volumes in "volumes" (each at
+#    /volumes/shared/<name>/data): a project volume is refused (400 naming it as a
+#    project volume; project volumes are used only inside their project). Also set a
 #    "disk": a volume is kept on the app's disk, and one without a disk is refused.
 #    Size it with cpu/memory/disk as below: an environmentId whose environment has
 #    no disk (the standard Small, Medium and Large have none) is refused volumes.

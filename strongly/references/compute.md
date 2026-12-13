@@ -368,8 +368,15 @@ written there is saved as a new version before closing it returns (a rename or
 delete before it returns; files closed at the same time are saved together; a
 close waits through a platform restart; a file that cannot be saved, e.g. on a
 read-only share, fails its close with an I/O error). A run mounts its project's volume and the shared
-volumes; an app mounts the volumes picked for it (`volumes` on the app,
+volumes; an app mounts the shared volumes picked for it (`volumes` on the app,
 `references/apps.md` section 4). Write results to `data/`, scratch to `/workspace`.
+
+**Scope.** Project volumes can only be used within a project; shared volumes can
+be used anywhere. Workspaces and project jobs use the project's own volume plus
+shared volumes. Apps, fine-tuning (dataset and output), AutoML (dataset and
+output) and Data Forge exports take SHARED volumes only: a project volume is
+refused (400 naming it as a project volume). To use project data there, copy it
+to a shared volume first.
 
 **Share.** Share a volume (read or write) through the unified sharing model: the
 share sets whether the sharee may write its **data**; a shared project volume's
