@@ -66,7 +66,16 @@ each is in the audit log with the caller and the owner.
 
 `POST /agents` is the one-shot create the Agent Builder UI
 uses. It auto-provisions required add-ons, builds the brain workflow, and seeds a
-Library scoped to the agent. Only `name` is required. **Pass a real `aiModelId`**
+Library scoped to the agent. `name` and `timezone` are required. `timezone` is
+the agent's IANA time zone (e.g. `"America/Chicago"`; anything else is
+`400 validation-error`, never null); ask the user for theirs. Timestamps stay
+stored in UTC, but the agent runs in its zone: the current time in its prompt is
+shown in it, local due times it is given (`dueLocal`) are converted with it,
+recurring tasks fire at local times in it (daylight-saving correct) and its
+heartbeat cron runs in it. `GET /agents/:id`, `GET /agents` and the clones list
+show it. Change it with `PATCH /agents/:id { timezone }`: the agent's open
+recurring tasks are re-timed to the new zone at once (daily 08:00 stays 08:00
+local); one-off tasks keep their moment in time. **Pass a real `aiModelId`**
 (resolve one from `references/ai-gateway.md`, `GET $BASE/ai-gateway/models`) when building
 programmatically: omit it and the brain keeps the literal `{{AI_MODEL_ID}}`
 placeholder and `start` rejects it with `422 unresolved-model-placeholder`.
@@ -74,7 +83,8 @@ placeholder and `start` rejects it with `422 unresolved-model-placeholder`.
 ```bash
 AGENT_ID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"name":"Support Bot","description":"Answers order and shipping questions.",
-       "personality":"Warm, concise.","aiModelId":"<ai-model-_id>"}' \
+       "personality":"Warm, concise.","aiModelId":"<ai-model-_id>",
+       "timezone":"America/Chicago"}' \
   "$BASE/agents" | jq -r '.data._id')
 ```
 
@@ -85,7 +95,8 @@ or `operatingPromptName`, `stanAware` (recommend STAN for things the agent can't
 default `false`: the agent says plainly what it can't do and never mentions STAN, right
 for any agent whose users are not the platform's builders), `referenceKey` (e.g. `"atlas"`), `responseFormat`
 (`json_object` | `text`; a `json_object` agent always answers JSON and never asks a clarifying question), `fallbackModelIds[]`, `contextPolicy`, `sessionPolicy`,
-`heartbeat` (`{ enabled, cron, timezone }` for autonomous wakeups),
+`heartbeat` (`{ enabled, cron }` for autonomous wakeups; the cron runs in the
+agent's `timezone`, and `heartbeat.timezone` no longer exists),
 `connectors[]`, `training` (`{ memory[], rules[], skills[], tasks[] }`),
 `sharedLinkedIds[]`, `builtInTools` (`{ disabled: [...], readOnlyFamilies: [...] }` over families
 `memory|rules|skills|tasks|prompts|artifacts|preferences|computer|code_execution`,
@@ -163,7 +174,8 @@ built, they CLONE it (the agent is the BASE). Share a base to clone:
 `POST /agents/:id/permissions/members {userId, role: "cloner"}` (platform users
 and app users; it grants no use or change of the base; UI: agent Permissions
 tab); they list it with `GET /agents/clonable` and clone with
-`POST /agents/:id/clone`. An app can clone its base for each user (apps
+`POST /agents/:id/clone` with body `{ timezone }` (required, IANA: the clone's
+user's time zone). An app can clone its base for each user (apps
 reference, "An agent for each user").
 - Unsharing a base from a user who has a clone of it:
   `DELETE /agents/:agentId/permissions/members/:userId?clones=keep|suspend|delete`
@@ -178,7 +190,9 @@ reference, "An agent for each user").
   data sources, add-ons, settings, pins) flows to every clone and is read-only
   there: renaming the base renames every clone on sync (a user who has another
   agent of that name gets "<name> (2)"); any change on a clone is
-  403 `clone-follows-base`; change the base. Base changes sync to every clone
+  403 `clone-follows-base`; change the base. The one exception is the clone's
+  `timezone`: its user (or their app) changes it with
+  `PATCH /agents/:id { timezone }`. Base changes sync to every clone
   and redeploy running ones (`GET /agents/:id/clones`: inSync, baseSyncError;
   `POST /agents/:id/sync` retries).
 - PER-USER layer: the clone's user adds their own memories, tasks, knowledge
@@ -256,7 +270,8 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 `PATCH /agents/:id/config` accepts `personality`, `operatingPromptId`, `stanAware`
 (boolean, `false` by default; `GET` returns it), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
-`sessionPolicy`, `heartbeatEnabled`, `heartbeatCron`, `heartbeatTimezone`,
+`sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
+`timezone`; `heartbeatTimezone` was removed),
 `maxIterations` (an optional step limit per run, a positive integer; not set by
 default, when the agent takes as many steps as the task needs and stops at its
 answer, and a run that keeps repeating itself is ended; set it only when the user
@@ -272,7 +287,7 @@ always on and the clone an app gives each user runs on demand (`onDemandModeChos
 in the config says whether one was chosen); a base's clones follow it. The config
 also carries `status` (`running`, `starting`, `idle` while asleep, `error` with
 `statusError`, `stopped`) and `wakeError` (why a wake at sign-in failed). The workflow-level `name` / `description` /
-`nodes` / `connections` are `PATCH /agents/:id`. **Edits to the operating prompt's text and the session policy
+`nodes` / `connections` and the agent's `timezone` are `PATCH /agents/:id`. **Edits to the operating prompt's text and the session policy
 apply live; every other change, including switching to a different operating
 prompt, needs a redeploy** (section 6) to take effect on a running pod.
 `GET /agents/:id/config` returns `applyPending: true` while one is waiting.

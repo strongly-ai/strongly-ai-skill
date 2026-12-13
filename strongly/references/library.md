@@ -209,8 +209,8 @@ notifications.
 |---|---|---|
 | `GET /primitives/tasks` | List, latest changed first; each names its agent (`agentId`, `agentName`) | `kind, status, tags, linkedIds, includeCompleted, q, dueOnly, triggerType, sort (-updatedAt default, dueAt soonest due first with undated last, -dueAt, createdAt, -createdAt, updatedAt), limit, cursor` |
 | `GET /primitives/tasks/stats` | The list's counts: `{ total, byStatus, byTriggerType, fires, failing }` (rows `{ <field>, total }`, most first; failing = latest failed fire unfixed) | the list's filters |
-| `POST /primitives/tasks` | Create | body: `description*, linkedIds* (one agent of yours with its tasks tools enabled, else 409 invalid-state, + any pools), recurrence, dueAt, triggerType, notes, tags, subjectRef, subjectId, assignedToAgent, createdByAgent, encrypted`; `encrypted: true` makes it readable only by you and your agents, unshareable, fixed once created. `subjectId` is an app's own id for whom the task is about: `DELETE /apps/:appId/agent-subjects/:id` deletes every task tagged with it on the app's agents (with its fires), as it does the tagged threads and messages; an agent's `task_create` in a chat run the app tagged carries it |
-| `GET /primitives/tasks/:id` · `PATCH /primitives/tasks/:id` · `DELETE /primitives/tasks/:id` | Fetch (with its status and scheduling fields) / update (a recurrence change recomputes `nextDueAt`) / delete | |
+| `POST /primitives/tasks` | Create | body: `description*, linkedIds* (one agent of yours with its tasks tools enabled, else 409 invalid-state, + any pools), recurrence, dueLocal or dueAt (never both), triggerType, notes, tags, subjectRef, subjectId, assignedToAgent, createdByAgent, encrypted`; `encrypted: true` makes it readable only by you and your agents, unshareable, fixed once created. `subjectId` is an app's own id for whom the task is about: `DELETE /apps/:appId/agent-subjects/:id` deletes every task tagged with it on the app's agents (with its fires), as it does the tagged threads and messages; an agent's `task_create` in a chat run the app tagged carries it |
+| `GET /primitives/tasks/:id` · `PATCH /primitives/tasks/:id` · `DELETE /primitives/tasks/:id` | Fetch (with its status and scheduling fields) / update (a recurrence change recomputes `nextDueAt`) / delete | PATCH body: any create field, `dueLocal` or `dueAt` (never both) |
 | `POST /primitives/tasks/:id/complete` | Mark done; recurring advances to the next occurrence. A fire has one completion: an already-complete fire answers `alreadyComplete: true` and records nothing | body: `notes, executionId, runId` |
 | `GET /primitives/tasks/:id/fires` | The task's fires, newest first: one record per fire, every fire kept (`fireCount` counts them); `workflowId` is the workflow of `executionId` | `q, sort` (one of `occurredAt`, `firedAt`, `completedAt`, `status`), `limit, cursor` |
 | `GET /primitives/tasks/:id/time-series` | Its fires over time by status (`fires` = `fired` + `noSubscriber` + `done` + `failed` + `cancelled`) | `window, granularity` |
@@ -226,11 +226,33 @@ becomes `failed`). `fireRepair` is STAN's repair of the latest failed fire:
 `state` `pending | repairing | fixed | notified` (`notified`: STAN could not fix
 it and the owner got a bell notification), with `reason` and STAN's `summary`. `triggerType`: `heartbeat`
 (the agent completes it when it next wakes) or `scheduled` (platform cron fires it
-at an exact time). `recurrence`: `{kind, timeOfDay?, dayOfWeek?, dayOfMonth?,
-cron?, timezone, until?, maxFires?}` where `kind` is `daily | weekly | monthly |
-cron`. **For any repeating schedule set `recurrence` and leave `dueAt` empty; use
-`dueAt` only for a single one-off time.** A heartbeat task with neither `dueAt`
-nor `recurrence` is intent-only: no heartbeat runs it on its own. `linkedIds` names
+at an exact time).
+
+**Time zone.** A task runs in its agent's time zone (the agent's `timezone`);
+times are stored in UTC. `recurrence`: `{kind, timeOfDay?, dayOfWeek?,
+dayOfMonth?, cron?, until?, maxFires?}` where `kind` is `daily | weekly |
+monthly | cron`; the schedule runs at local times in the agent's zone
+(daylight-saving correct) and `recurrence.timezone` is refused. A one-off time is
+`dueLocal`: a local date-time with NO offset (`"YYYY-MM-DDTHH:mm"` or
+`"YYYY-MM-DDTHH:mm:ss"`), converted with the agent's zone. Use it for any time a
+person said ("Tuesday at 3 pm"). `dueAt` is for machine callers and must be
+RFC 3339 with `Z` or an offset (`"2026-12-15T21:00:00Z"`,
+`"2026-12-15T15:00:00-06:00"`); one without is `400 validation-error` pointing to
+`dueLocal`, as is an unparsable time, sending both, or a `dueLocal` that does not
+exist in the zone (skipped by a daylight-saving change, e.g. 02:30 on the
+spring-forward day). A local time that happens twice (the fall-back hour) takes
+the first one. `recurrence.until` is RFC 3339 with `Z` or an offset too. Every
+task response adds `timezone` (the agent's current zone), `dueLocal` and
+`nextDueLocal` (`dueAt` / `nextDueAt` in that zone, `"YYYY-MM-DDTHH:mm:ss"`)
+beside the UTC `dueAt` / `nextDueAt`. When the agent's zone changes, its open
+recurring tasks are re-timed (daily 08:00 stays 08:00 local); one-off tasks
+keep their moment in time.
+
+**For any repeating schedule set `recurrence` and leave `dueLocal`/`dueAt`
+empty; use `dueLocal` (or `dueAt`) only for a single one-off time.** "Remind me
+every day at 9am" is `recurrence: {kind: "daily", timeOfDay: "09:00"}`; "remind
+me Tuesday at 3pm" is `dueLocal: "2026-12-15T15:00"`. A heartbeat task with
+neither a due time nor `recurrence` is intent-only: no heartbeat runs it on its own. `linkedIds` names
 the one agent that works a task (a `PATCH` of it must keep exactly one of the
 owner's agents); `assignedToAgent` is only a label the Task Due trigger of the
 task's agent filters on. A task never fires a plain workflow. `PATCH` with `dueAt`, `assignedToAgent` or `subjectRef` set
@@ -242,11 +264,17 @@ failed fire, the retry's completion turns that fire's record `done`
 (`completedRunId`) without counting or advancing again.
 
 ```bash
-# Recurring: every weekday 9am ET. NOTE recurrence, not dueAt.
+# Recurring: every weekday 9am in the agent's time zone. NOTE recurrence, no due time.
 curl -s -X POST "${auth[@]}" "$BASE/primitives/tasks" -H 'Content-Type: application/json' \
   -d '{"description":"Post the standup summary","triggerType":"scheduled",
-       "recurrence":{"kind":"cron","cron":"0 9 * * 1-5","timezone":"America/New_York"},
+       "recurrence":{"kind":"cron","cron":"0 9 * * 1-5"},
        "linkedIds":["<agentWorkflowId>"]}'                                   # -> the task, its id in data._id
+
+# One-off: Tuesday at 3pm the user's (agent's) local time.
+curl -s -X POST "${auth[@]}" "$BASE/primitives/tasks" -H 'Content-Type: application/json' \
+  -d '{"description":"Remind me to call the pharmacy","triggerType":"scheduled",
+       "dueLocal":"2026-12-15T15:00","linkedIds":["<agentWorkflowId>"]}' \
+  | jq '.data | {timezone, dueAt, dueLocal}'
 
 # An agent claims a due task before executing it: 200 answers the task (claimedBy = you);
 # 409 conflict means another agent has it (skip it).
@@ -255,7 +283,8 @@ curl -s -X POST "${auth[@]}" "$BASE/primitives/tasks/<id>/claim" -H 'Content-Typ
 ```
 
 Checklist:
-- [ ] Repeating schedule => `recurrence` with an IANA `timezone`, no `dueAt`.
+- [ ] Repeating schedule => `recurrence` (no `timezone` in it: it runs in the agent's zone), no `dueLocal`/`dueAt`.
+- [ ] One-off time a person said => `dueLocal` (no offset); `dueAt` only with `Z` or an offset; never both.
 - [ ] Poll `GET /primitives/tasks?dueOnly=true` to find work ready to run; `claim` before executing.
 - [ ] `complete` a recurring task to advance it; `end-recurrence` to stop it.
 
@@ -377,5 +406,5 @@ Checklist:
 - [ ] Attach rows to agents with `linkedIds` (agent `workflowId`); AND on list filters, ANY on recall.
 - [ ] Inject with the retrieval endpoint's `data.contextBlock`; browse with plain `GET` lists.
 - [ ] Prefer supersede/version over destructive delete (memory `invalidate`, rules/prompts/skills versions, preferences upsert).
-- [ ] Every task names exactly one of your agents in `linkedIds`; repeating tasks use `recurrence` (never a one-off `due_at`); claim before executing.
+- [ ] Every task names exactly one of your agents in `linkedIds`; repeating tasks use `recurrence` (never a one-off `dueLocal`/`dueAt`); claim before executing.
 - [ ] Artifacts live in `references/apps.md`; the agent runtime that consumes all of this lives in `references/agents.md`.

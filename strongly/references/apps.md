@@ -828,8 +828,11 @@ token; on the user's areas (`/agents`, `/primitives`, `/library`) the call acts
 as the signed-in user, through the app:
 
 - `POST /agents/:id/clone` (the base: one of the app owner's own agents, or one
-  shared with the user to clone) makes the user's clone when they have none
-  (409 names an existing one). `POST /agents` with Agent Builder input
+  shared with the user to clone) with body `{ timezone }` (required: the user's
+  IANA time zone, e.g. `"America/Chicago"`) makes the user's clone when they
+  have none (409 names an existing one). The clone's `timezone` is the one field
+  the app may change on it (`PATCH /agents/:id { timezone }`, e.g. when the user
+  moves); its open recurring tasks are re-timed to the new zone. `POST /agents` with Agent Builder input
   makes an agent of the app's own design for the user instead.
 - `GET /agents` lists only that user's agents of this app; another user's agent
   answers 404. Then `POST /agents/:id/start`, `POST /agents/:id/threads`,
