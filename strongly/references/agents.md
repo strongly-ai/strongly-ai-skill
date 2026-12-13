@@ -66,9 +66,10 @@ each is in the audit log with the caller and the owner.
 
 `POST /agents` is the one-shot create the Agent Builder UI
 uses. It auto-provisions required add-ons, builds the brain workflow, and seeds a
-Library scoped to the agent. `name` and `timezone` are required. `timezone` is
-the agent's IANA time zone (e.g. `"America/Chicago"`; anything else is
-`400 validation-error`, never null); ask the user for theirs. Timestamps stay
+Library scoped to the agent. `name` is required. `timezone` is optional: the
+agent's IANA time zone (e.g. `"America/Chicago"`; a value that is not a zone is
+`400 validation-error`); left out, the agent runs in UTC, so pass the user's
+zone when you know it. Timestamps stay
 stored in UTC, but the agent runs in its zone: the current time in its prompt is
 shown in it, local due times it is given (`dueLocal`) are converted with it,
 recurring tasks fire at local times in it (daylight-saving correct) and its
@@ -174,8 +175,9 @@ built, they CLONE it (the agent is the BASE). Share a base to clone:
 `POST /agents/:id/permissions/members {userId, role: "cloner"}` (platform users
 and app users; it grants no use or change of the base; UI: agent Permissions
 tab); they list it with `GET /agents/clonable` and clone with
-`POST /agents/:id/clone` with body `{ timezone }` (required, IANA: the clone's
-user's time zone). An app can clone its base for each user (apps
+`POST /agents/:id/clone` with body `{ timezone }` (optional, IANA: the clone's
+user's time zone; left out, the clone takes its base agent's zone, UTC when
+the base has none). An app can clone its base for each user (apps
 reference, "An agent for each user").
 - Unsharing a base from a user who has a clone of it:
   `DELETE /agents/:agentId/permissions/members/:userId?clones=keep|suspend|delete`

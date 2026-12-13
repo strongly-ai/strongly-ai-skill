@@ -136,11 +136,11 @@ allowed to start sessions of the deployed workflow; start from its deploy config
 holds none of the roles is refused a session start with a **403**, even when the
 workflow is shared with them. An offering that creates an **agent** (its deploy config's
 `installMode: "wizard"`, e.g. Iris, Atlas, Sage, Aria, or a `workflows[]` entry with
-`mode: "agent"`, e.g. CrusherClaw's brain) requires `config.timezone`: the agent's IANA time
-zone (`"America/Chicago"`), the same `timezone` `POST /agents` and `POST /agents/{id}/clone`
-take. Ask the user for their zone; never assume UTC. The agent's prompt clock, local due
-times, recurring tasks and heartbeat run in it; change it later with `PATCH /agents/{id}`
-`{ "timezone": ... }`. Missing or not a zone, the deploy is a 400 naming `timezone`
+`mode: "agent"`, e.g. CrusherClaw's brain) takes an optional `config.timezone`: the agent's
+IANA time zone (`"America/Chicago"`), the same `timezone` `POST /agents` takes. Left out, the
+agent runs in UTC, so pass the user's zone when you know it. The agent's prompt clock, local
+due times, recurring tasks and heartbeat run in it; change it later with `PATCH /agents/{id}`
+`{ "timezone": ... }`. A value that is not a zone is a 400 naming `timezone`
 (`errors[0].field`) before anything is created. Missing `appName`/`config` is a 400, missing `marketplaceItemId` a 400, and
 `termsAccepted` not true a 422. A size that cannot run, or a `gpuType`, volume size or settings value the
 offering does not offer, is a 400 naming it, answered before the 202: nothing is created (no deployment record, no workload).
@@ -159,7 +159,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
        "environmentVariables":{"VOICESTUDIO_DEFAULT_ENGINE":"omnivoice"}}}' \
   "$BASE/marketplace/deploy" | jq '.data'
 
-# An offering that creates an agent (Iris): the agent's time zone is required
+# An offering that creates an agent (Iris), in the user's time zone (left out: UTC)
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"appName":"iris","config":{"marketplaceItemId":"'"$ITEM_ID"'","termsAccepted":true,
        "timezone":"America/Chicago"}}' \
