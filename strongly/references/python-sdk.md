@@ -408,6 +408,14 @@ doc = client.knowledge.replace_text(
 print(doc.replacement.status)  # "pending"; later None (in place) or "failed" (+ .error; old content stays)
 # A new file in an add_document document's place (same id; metadata left out = kept).
 doc = client.knowledge.replace_document(kb.id, document_id, file="pricing-faq.pdf")
+# Or name the document by YOUR OWN key and keep no document id: set it whole every time.
+result = client.knowledge.set_document(  # or filename=/file=/content= for a file
+    kb.id, "note:4182", name="Stand-up 2026-03-01", metadata={"type": "notes"},
+    sections=[{"title": "Decisions", "text": "Ship on Monday."}],
+)
+print(result.change, result.document.id)  # "created", "replaced" or "unchanged" (nothing embedded)
+doc = client.knowledge.retrieve_document_by_key(kb.id, "note:4182")  # doc.key, doc.content_hash
+client.knowledge.remove_document_by_key(kb.id, "note:4182")
 print([(d.name, d.status) for d in client.knowledge.retrieve(kb.id).documents])  # wait for "ready"
 client.knowledge.update_agent_knowledge_bases(agent_id, knowledge_base_ids=[kb.id])  # then restart
 client.knowledge.add_member(kb.id, user_id=user_id, role="user")  # search and read; "editor" also changes documents
@@ -459,6 +467,19 @@ refused replace is a `ConflictError` whose `error_code` says why: `"not-a-text-d
 artifact), or `"replaced-meanwhile"` (another replacement of the same document was under way;
 nothing changed; call again in a moment). Only `"replaced-meanwhile"` is worth sending again,
 and the SDK never resends it by itself.
+
+`set_document(kb_id, key, ...)` is the way to keep a knowledge base in step with records you
+already have: the key is your own id (1 to 256 letters, digits, `.`, `_`, `:` or `-`, per
+knowledge base), so you keep no document id and make no add/replace decision. Every call sends
+the WHOLE document (`metadata` left out means none). The first call adds it (`change`
+`"created"`), other content replaces it in place (`"replaced"`, same id, only passages whose
+text changed are embedded), and the content it already has changes nothing and embeds nothing
+(`"unchanged"`), so calling it again is always safe. A key set as text cannot be set to a
+file nor the other way: `ConflictError` with `error_code` `"source-type-changed"` (remove it
+by key first). `adopt=document_id` on the first call gives the key to an existing document
+that has none, so moving to keys makes no second document. Never reuse a key for unrelated
+content. Workflows do the same with the Knowledge Document node's `set` and `delete-by-key`
+operations.
 
 `client.knowledge.reembed(kb.id).requeued` embeds a knowledge base's documents again with its
 current embedding model (owner only; `ConflictError` while a document is still being indexed).

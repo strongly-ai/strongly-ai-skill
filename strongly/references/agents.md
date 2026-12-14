@@ -716,6 +716,24 @@ collection. There is no separate vector database to set up or run.
      replacement of the same document was under way. Send the same request again in a
      moment. It is the only replace `409` worth sending again; decide by `code`, never by
      `detail`.
+   - `PUT /library/knowledge-bases/:knowledgeBaseId/keyed-documents/:key` sets the document
+     under YOUR OWN key (the id your records already have; 1 to 256 letters, digits, `.`, `_`,
+     `:` or `-`; keys belong to the knowledge base), whole, with the ingest body (`name`,
+     `sections`, `metadata`?) or the upload body (`filename`, `content` | `fileBase64`,
+     `contentType`?, `metadata`?). Use it to keep a base in step with records you hold: you keep
+     no document id and decide nothing. It answers `{ "document", "change" }`: the first PUT
+     adds the document (`201`, `created`), other content replaces it in place (`200`,
+     `replaced`, same id, `replacement` pending as above, only passages whose text changed are
+     embedded), and the content it already has (or is being replaced with) changes nothing and
+     embeds nothing (`200`, `unchanged`), so sending it again is always safe. `metadata` left
+     out means none: every PUT is the whole document. `409` `source-type-changed` when a key
+     set as text is sent a file or the other way (delete it first). `?adopt=<documentId>` on
+     the first PUT gives the key to an existing document that has none (no second document).
+     `GET` the same path reads the document (with `key` and `contentHash` for those who can
+     edit), `DELETE` removes it and its index (`404` when the key names none). Never reuse a
+     key for unrelated content. STAN tools: `set_knowledge_keyed_document`,
+     `get_knowledge_keyed_document`, `delete_knowledge_keyed_document`; workflows: the
+     Knowledge Document node's `set` and `delete-by-key`.
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
    `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id` (scope `knowledge:read`, STAN
@@ -1109,6 +1127,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/replace` | Put a new file in an uploaded document's place (same id) |
 | POST | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/reindex` | Index a document again |
 | DELETE | `/library/knowledge-bases/:knowledgeBaseId/documents/:id` | Remove a document |
+| PUT/GET/DELETE | `/library/knowledge-bases/:knowledgeBaseId/keyed-documents/:key` | Set a document whole under your own key (`change`: created, replaced, unchanged; `?adopt=`) / read it / remove it |
 | GET/POST | `/agents/:id/skills` | List / add skill associations |
 | PATCH/DELETE | `/agents/:agentId/skills/:id` | Update / remove a skill association |
 | DELETE | `/agents/:agentId/tool-workflows/:id` | Take a tool workflow off the agent (answers the agent) |
