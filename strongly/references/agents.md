@@ -739,8 +739,9 @@ collection. There is no separate vector database to set up or run.
      of its PHYSICAL pages (1-based, not the numbers printed on them), whole and not
      overlapping. Once parsed, a section wholly inside one run carries that run's metadata as
      its own (filters and searches see it, over the document's); a section crossing a run's
-     edge is split at the page boundary into one section per run (titled
-     `"<title> (pages a-b)"`). Use it for a PDF whose parts differ (a report's labs pages and
+     edge is replaced by one section per run (titled `"<title> (pages a-b)"`, no summary), its
+     text cut at the page boundary and the sections under it moved under the part of their
+     run, so an app grant scoped by a run's fields reaches every section of that run. Use it for a PDF whose parts differ (a report's labs pages and
      its therapy pages). It belongs to the file: a replace or keyed `PUT` without it has none.
      A keyed `PUT` of the same PDF with other page metadata is `replaced` without parsing the
      PDF again. `400 validation-error` for any other file, a text document, overlapping runs
