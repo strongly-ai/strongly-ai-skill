@@ -734,6 +734,18 @@ collection. There is no separate vector database to set up or run.
      key for unrelated content. STAN tools: `set_knowledge_keyed_document`,
      `get_knowledge_keyed_document`, `delete_knowledge_keyed_document`; workflows: the
      Knowledge Document node's `set` and `delete-by-key`.
+   - A PDF sent as a file (`POST …/documents`, `…/documents/:id/replace` or the keyed `PUT`)
+     takes `"pageMetadata": [{ "pages": [first, last], "metadata": {...} }]`: metadata of runs
+     of its PHYSICAL pages (1-based, not the numbers printed on them), whole and not
+     overlapping. Once parsed, a section wholly inside one run carries that run's metadata as
+     its own (filters and searches see it, over the document's); a section crossing a run's
+     edge is split at the page boundary into one section per run (titled
+     `"<title> (pages a-b)"`). Use it for a PDF whose parts differ (a report's labs pages and
+     its therapy pages). It belongs to the file: a replace or keyed `PUT` without it has none.
+     A keyed `PUT` of the same PDF with other page metadata is `replaced` without parsing the
+     PDF again. `400 validation-error` for any other file, a text document, overlapping runs
+     or a bad range; a run past the PDF's last page fails the document (`status` `failed`,
+     `error` names the page count).
    Indexing runs in the background: `GET /library/knowledge-bases/:id` lists each document's
    `status` (`pending`, `indexing`, `ready`, `failed`), its `error`, and what indexing found.
    `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id` (scope `knowledge:read`, STAN

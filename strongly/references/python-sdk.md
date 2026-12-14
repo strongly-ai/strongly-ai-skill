@@ -408,6 +408,12 @@ doc = client.knowledge.replace_text(
 print(doc.replacement.status)  # "pending"; later None (in place) or "failed" (+ .error; old content stays)
 # A new file in an add_document document's place (same id; metadata left out = kept).
 doc = client.knowledge.replace_document(kb.id, document_id, file="pricing-faq.pdf")
+# A PDF whose parts differ: metadata per run of PHYSICAL pages (also on replace_/set_document).
+doc = client.knowledge.add_document(
+    kb.id, file="report.pdf", metadata={"type": "report"},
+    page_metadata=[{"pages": [2, 3], "metadata": {"area": "labs"}},
+                   {"pages": [4, 5], "metadata": {"area": "therapy"}}],
+)
 # Or name the document by YOUR OWN key and keep no document id: set it whole every time.
 result = client.knowledge.set_document(  # or filename=/file=/content= for a file
     kb.id, "note:4182", name="Stand-up 2026-03-01", metadata={"type": "notes"},
@@ -480,6 +486,14 @@ by key first). `adopt=document_id` on the first call gives the key to an existin
 that has none, so moving to keys makes no second document. Never reuse a key for unrelated
 content. Workflows do the same with the Knowledge Document node's `set` and `delete-by-key`
 operations.
+
+`page_metadata` (a PDF only, on `add_document`, `replace_document` and `set_document`) gives
+runs of the PDF's physical pages (1-based, whole, not overlapping) their own metadata. A
+section wholly inside one run carries it as its own; a section crossing a run's edge is split
+at the page boundary. It belongs to the file: a replace or set without it has none. Any other
+file is refused (`ValidationError`, 400), a text document by the SDK itself (`ValueError`); a
+run past the last page fails the
+document (`status` `"failed"`, its `error` names the page count).
 
 `client.knowledge.reembed(kb.id).requeued` embeds a knowledge base's documents again with its
 current embedding model (owner only; `ConflictError` while a document is still being indexed).
