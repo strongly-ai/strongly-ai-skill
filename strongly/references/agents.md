@@ -74,7 +74,8 @@ stored in UTC, but the agent runs in its zone: the current time in its prompt is
 shown in it, local due times it is given (`dueLocal`) are converted with it,
 recurring tasks fire at local times in it (daylight-saving correct) and its
 heartbeat cron runs in it. `GET /agents/:id`, `GET /agents` and the clones list
-show it. Change it with `PATCH /agents/:id { timezone }`: the agent's open
+show it. Change it with `PATCH /agents/:id { timezone }` (an agent always has a
+zone: `timezone: null` is `400 validation-error`, never a removal): the agent's open
 recurring tasks are re-timed to the new zone at once (daily 08:00 stays 08:00
 local); one-off tasks keep their moment in time. **Pass a real `aiModelId`**
 (resolve one from `references/ai-gateway.md`, `GET $BASE/ai-gateway/models`) when building
