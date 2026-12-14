@@ -477,7 +477,7 @@ scope={"type": ["lab", "imaging"], "date": {"gte": "2026-01-01"}})`. `scope` is 
 `filters` are and is taken only with role `"user"`: through that app the person finds and reads
 only the sections whose metadata matches, and neither they nor an agent acting for them
 changes anything. For sections that match one condition or another, pass
-`scope={"anyOf": [{"team": "design"}, {"year": 2026}]}`: 1 to 16 conditions, `anyOf` the only
+`scope={"anyOf": [{"team": "design"}, {"year": 2026}]}`: 1 to 1024 conditions, `anyOf` the only
 key, no nesting; a section is inside when it matches at least one of them whole. Sharing again with another scope replaces it; sharing again without one, or
 with another role, raises `ConflictError` (409): `remove_member` first, then share the whole
 knowledge base. To the owner, each entry of `permissions(kb.id).members` and `.app_grants`
@@ -495,10 +495,19 @@ Filters match a section's metadata by key: a value, a list (any of them), a rang
 `filters={"tags": {"noneOf": ["draft", "internal"]}}` keeps a section whose `tags` (one value,
 or a list) equals none of the listed strings, numbers or booleans: at least one value, and
 `noneOf` the only key of its object. A section without the key does not match; one whose
-value is an empty list does. A share's `scope` takes it too, in its one condition or in each
-condition of `anyOf` (typed `NoneOf`, in `strongly.resources.knowledge`). Use `agent_search` for an answer that
-sits in a few places and `agent_read` when the answer needs everything
+value is an empty list does. `filters={"requires": {"subsetOf": ["general", "labs"]}}` keeps a
+section whose every `requires` value is one of those listed (zero or more; an empty list value
+always matches; `subsetOf` the only key of its object; a section without the key does not
+match). A share's `scope` takes both too, in its one condition or in each condition of `anyOf`
+(typed `NoneOf` and `SubsetOf`, in `strongly.resources.knowledge`). Use `agent_search` for an
+answer that sits in a few places and `agent_read` when the answer needs everything
 (`references/agents.md` section 8).
+
+`kb.agent_receipts(agent_id, run_id=None)` pages an agent's read receipts: every section a run
+of it was handed by a knowledge read (`KnowledgeReadReceipt`: ids, `tool`, `given`, `pages`,
+`metadata`, never text; `metadata` is `None` for an encrypted knowledge base whose key you do
+not hold). With `run_id`, one run's in the order handed. For whoever manages the agent, and the
+agent's own app on its own client.
 
 ---
 
