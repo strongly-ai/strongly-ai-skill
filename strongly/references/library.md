@@ -54,6 +54,12 @@ BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")   # outside Strong
   agents (a row can belong to many). On **list/GET** filters, `linkedIds` is AND
   (a row must belong to ALL supplied ids). On **recall** endpoints
   (the `…/search` endpoints) it is ANY (match rows in any linked pool).
+  On create/update of a memory, rule, skill, prompt, artifact or preference,
+  `linkedIds` may name only agents you own, agents you manage as an administrator
+  of their organization, and pools you may change; another person's agent is
+  refused `403 not-authorized` and nothing is saved. A memory linked to an agent
+  you manage belongs to that agent's owner, so agents of two different owners are
+  refused. Tasks keep their own rule (exactly one of your own agents).
 - **`tags`** on list endpoints are comma-separated with AND semantics (a row must
   carry every supplied tag).
 - **Versioning.** Memory, rules, prompts, and skills keep full version history:

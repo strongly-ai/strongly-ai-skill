@@ -1062,7 +1062,9 @@ problem details: read `code` and `detail`.
   `artifactType` or `tags`), `GET /library/artifacts/:id` and
   `POST /library/artifacts/:id/download` (a signed download link, 5 minutes),
   `POST /library/artifacts` (`title`, `content`, `linkedIds: [agentId]`),
-  `DELETE /library/artifacts/:id`.
+  `DELETE /library/artifacts/:id`. The agent must be yours, or one you manage as
+  an administrator of its organization; another person's agent is refused
+  `403 not-authorized` (see library.md for the full `linkedIds` rule).
 - **Analytics:** `GET /agents/:id/analytics?days=30` (1 to 365).
 - **Model calls over time:** `GET /agents/:id/time-series?window=30d` (`24h` hourly, `7d`/`30d` daily): requests, errors, tokens (beside `inputTokens`, `cachedInputTokens` and `cacheCreationInputTokens`: the input tokens read from and written to the vendor's prompt cache, `null` when not reported) and mean latency of the agent's AI Gateway calls. Its cost is FinOps': `GET /finops/costs/trends?workload=<agent id>`.
 
