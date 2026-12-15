@@ -297,6 +297,36 @@ apply live; every other change, including switching to a different operating
 prompt, needs a redeploy** (section 6) to take effect on a running agent.
 `GET /agents/:id/config` returns `applyPending: true` while one is waiting.
 
+**Hidden workings.** `hideWorkings: true` keeps the agent's workings out of its
+answers: an answer showing a tool by name or as a call, a tool parameter, an
+internal record id, or ten or more words in a row of its instructions is written
+once more in the same run. Instruction text in double or single quotes (`'…'`,
+`‘…’`), parentheses or a Markdown block quote (a line starting with `>`) counts as
+words given to say: repeating it is not a leak. If the answer written again still
+shows a tool, call, parameter or id, `hideWorkingsReply` (the agent's own decline,
+up to 600 characters) replaces the whole answer when set. If it still repeats ten
+or more words of the instructions, only those sentences are taken out and the rest
+stays; when nothing is left, `hideWorkingsReply` is the answer (else the platform's
+no-answer reply). `hideWorkingsAllowedText` (a list of texts) names texts the agent
+may say word for word though its instructions hold them, such as a safety
+direction:
+
+```bash
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"hideWorkingsAllowedText":["Call 911 now or go to the nearest emergency room."]}' \
+  "$BASE/agents/$AGENT_ID/config"
+```
+
+An answer that says one is never held back for it (same words in the same order,
+ignoring case, punctuation and spacing). Each text excuses only itself: the
+instructions around it, and tool names, calls or record ids beside it, are still
+caught. The list replaces the stored one whole; texts are trimmed, empty ones
+dropped, duplicates kept once; `[]` clears it, `null` removes it; a non-text entry
+is `400 validation-error`. `GET /agents/:id/config` returns
+`config.hideWorkingsAllowedText` (`[]` when not set). STAN/MCP tools:
+`update_agent_config`, `get_agent_config`. Applied on redeploy. In the web app it
+is **Text the agent may say word for word** on the Operating Prompt tab.
+
 **What the agent is told about its tools.** The operating prompt is the agent's own
 text; write it about the agent's role and how it works, not about tool names. The
 runtime adds one section per built-in family in `builtInTools` that the agent has
