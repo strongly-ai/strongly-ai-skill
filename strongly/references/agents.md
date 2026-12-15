@@ -307,9 +307,15 @@ shows a tool, call, parameter or id, `hideWorkingsReply` (the agent's own declin
 up to 600 characters) replaces the whole answer when set. If it still repeats ten
 or more words of the instructions, only those sentences are taken out and the rest
 stays; when nothing is left, `hideWorkingsReply` is the answer (else the platform's
-no-answer reply). `hideWorkingsAllowedText` (a list of texts) names texts the agent
-may say word for word though its instructions hold them, such as a safety
-direction:
+no-answer reply).
+
+**Allowed text.** `hideWorkingsAllowedText` (a list of texts) names texts the
+agent may say word for word, such as a safety direction ("Call 911 now or go to
+the nearest emergency room.", "Call or text 988 now."). It is never held back by
+ANY answer check, whichever are on (`hideWorkings`, `groundedAnswers`,
+`sourcedHealthClaims`, `noCode`, `actionClaims`; `hideWorkings` need not be on):
+a number in it needs no tool result behind it, it is never an unsourced health
+claim, and it may repeat the instructions:
 
 ```bash
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
@@ -318,9 +324,10 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 ```
 
 An answer that says one is never held back for it (same words in the same order,
-ignoring case, punctuation and spacing). Each text excuses only itself: the
-instructions around it, and tool names, calls or record ids beside it, are still
-caught. The list replaces the stored one whole; texts are trimmed, empty ones
+ignoring case, punctuation and spacing). Each text excuses only itself: the rest
+of the answer, including the rest of the same sentence (a figure, a claim, the
+instructions around it, a tool name, call or record id beside it), is still
+checked, and a partial or reworded text is not exempt. The list replaces the stored one whole; texts are trimmed, empty ones
 dropped, duplicates kept once; `[]` clears it, `null` removes it; a non-text entry
 is `400 validation-error`. `GET /agents/:id/config` returns
 `config.hideWorkingsAllowedText` (`[]` when not set). STAN/MCP tools:
