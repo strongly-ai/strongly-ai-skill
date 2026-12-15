@@ -154,10 +154,12 @@ poll `GET /jobs/:jobId/executions/:id` for the end (a waiting try is `cancelled`
 Cancelling a run already `cancelling` (its command ignores the stop) kills the command's
 processes; its files are still saved first. A changed `retries` (`PATCH
 /jobs/:id`) applies from the next run. `GET /jobs/:jobId/executions/:id` carries the
-run's whole log so far (`logs`, every line), its command and `error`; the runs list and
+end of the run's log so far (`logs`, its last 64 KB; `logTruncated` is `true` when the
+whole log is longer), its command and `error`; the runs list and
 the job list (`GET /jobs`) carry summaries, never logs or commands (`GET /jobs/:id` has the command).
-The whole log is also shown by `GET /jobs/:jobId/executions/:id/log-url` and
-downloaded through a signed link, `POST /jobs/:jobId/executions/:id/logs/download`.
+The whole log (every line) is shown by `GET /jobs/:jobId/executions/:id/log-url` (a
+short-lived URL: fetch it) and downloaded through a signed link,
+`POST /jobs/:jobId/executions/:id/logs/download`.
 `GET /jobs/:jobId/executions/:id/pod` reads what runs a run now (after it
 ends, as it was at its end): its containers' `restartCount`, `state` and `lastTerminated` (`reason` `OOMKilled`, `exitCode`
 137 means it ran out of memory: give it more) and `pendingReasons` (why it waits for a machine).
