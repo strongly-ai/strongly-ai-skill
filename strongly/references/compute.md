@@ -356,10 +356,19 @@ too at the next Sync, if this workspace had not changed it.
 `baseVersion` (the file's version you started from; `0` means no such file).
 If the file has another version on the volume now, nothing is written and the
 answer is `409` with `code: "data-conflict"` and `conflict: {path, kind, theirs,
-suggestedName, choices}`. Ask the user: override (upload again with `baseVersion`
+suggestedName, choices}`: at once when the upload opens, or from the upload's
+Job read (`GET /volumes/:id/data/jobs/:jobId`) when the file changed while the
+bytes were sent. Ask the user: override (upload again with `baseVersion`
 = `theirs.version`, or `0` when `theirs.deleted`), save under another name (such
 as `suggestedName`), or cancel. Without `baseVersion` the upload writes over
 whatever version is there.
+
+**Data Jobs.** An upload, a fetch from a URL and a folder delete answer `202` at
+once with a data Job `{ volumeId, jobId, kind, status }` and a `Location` header
+naming it. Follow it with `GET /volumes/:id/data/jobs/:jobId?wait=25` (the answer
+comes as soon as the Job ends, or after 25 seconds while it runs; ask again)
+until `status` is `succeeded` (its `result`) or `failed` (its `error`). The
+Python SDK does this for you.
 
 **Job runs and apps.** Nobody Syncs a job run or an app, and both use volumes the
 same way: `code/` is mounted read-only (the code as last synced; writing there
@@ -419,9 +428,11 @@ specific version's bytes, write or upload a file as a new version, and delete
 | `GET /volumes/:id/data/files/content` | `volumes:read` | Download a file of any type and size: the answer IS the file's bytes (`application/octet-stream`, streamed, with `Content-Length` and a `Content-Disposition` naming it). Query `path`, optional `version` (default latest). |
 | `GET /volumes/:id/data/files/text` | `volumes:read` | Read a TEXT file as JSON: `{ volumeId, path, version, size, content, isBinary, tooLarge }`. A binary file or one over 2 MB has `content: null` (download its bytes instead). Query `path`, optional `version`. STAN tool `read_volume_data_file`. |
 | `POST /volumes/:id/data/files` | `volumes:write` | Write a TEXT file as a new version. Body `path`, `content` (text), optional `message`. |
-| `PUT /volumes/:id/data/files/content` | `volumes:write` | Upload a file of any type and size as a new version, in one request: the body IS the file (`Content-Type: application/octet-stream`), or `multipart/form-data` with one file part (`curl -F`). Query `path`, optional `message`. Streamed and stored as it arrives (no size cap, no base64); identical chunks are stored once, so the same file again keeps its version (`changed: false`). Answers `{ volumeId, path, version, changed, sizeBytes, sha256 }`. A connection that ends early commits nothing: send it again. |
+| `PUT /volumes/:id/data/files/content` | `volumes:write` | Upload a file of any type and size as a new version, in one request: the body IS the file (`Content-Type: application/octet-stream`), or `multipart/form-data` with one file part (`curl -F`). Query `path`, optional `message`. Streamed and stored as it arrives (no size cap, no base64); identical chunks are stored once, so the same file again keeps its version (`changed: false`). Answers `202` with the ingest Job (`kind: "ingest"`); its `result` is `{ path, version, changed, deleted, sizeBytes, sha256 }`. A connection that ends early commits nothing: send it again. |
+| `POST /volumes/:id/data/fetches` | `volumes:write` | Download a file from a public https URL into the data half (the platform downloads it). Body `url`, optional `path` (default the URL's file name) and `message`. A URL that is not https or not on the public internet is refused at once (400); every redirect is checked again. Answers `202` with the fetch Job (`kind: "fetch"`); its `result` is `{ path, version, changed, sizeBytes, sha256 }`. STAN tool `import_volume_data_file_from_url`. |
+| `GET /volumes/:id/data/jobs/:jobId` | `volumes:read` | A data Job as it stands: `{ volumeId, jobId, kind, status, result?, error? }` (`kind` `ingest`, `fetch`, `assemble` or `folder-delete`; `status` `uploading`, `running`, `succeeded` or `failed`). Query `wait` (0 to 25 seconds) answers as soon as it ends. `409 data-conflict` for an ingest the volume moved on from (nothing written). STAN tool `get_volume_data_job`. |
 | `DELETE /volumes/:id/data/files` | `volumes:write` | Delete (tombstone) a file. Query `path`, optional `message`. |
-| `DELETE /volumes/:id/data/folders` | `volumes:write` | Delete (tombstone) every file under a folder, at any depth, in one operation (e.g. an AutoML job's output `automl/<job id>`). Query `path`, optional `message`. Answers `{ path, deleted }`; 404 when the folder has no files. |
+| `DELETE /volumes/:id/data/folders` | `volumes:write` | Delete (tombstone) every file under a folder, at any depth, in one operation (e.g. an AutoML job's output `automl/<job id>`). Query `path`, optional `message`. Answers `202` with the folder-delete Job (`kind: "folder-delete"`); its `result` is `{ path, deleted }`, and it fails saying so when the folder has no files. |
 | `GET /projects/:id/volumes` | `projects:read` | The volumes that belong to a project (its project volume). |
 | `DELETE /volumes/:id` | `volumes:write` | Delete. |
 
@@ -434,10 +445,14 @@ VOL=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 # Nothing to attach: it mounts at /volumes/shared/datasets/data the next time
 # any workspace of yours (or of anyone it is shared with) starts.
 
-# Upload a local file of any size (curl -T streams it from disk; one request).
-curl -s "${auth[@]}" -H 'Content-Type: application/octet-stream' -T train.parquet \
-  "$BASE/volumes/$VOL/data/files/content?path=datasets/train.parquet" | jq '.data'
+# Upload a local file of any size (curl -T streams it from disk; one request),
+# then follow its ingest Job until it has committed the file.
+JOB=$(curl -s "${auth[@]}" -H 'Content-Type: application/octet-stream' -T train.parquet \
+  "$BASE/volumes/$VOL/data/files/content?path=datasets/train.parquet" | jq -r '.data.jobId')
 # A form upload works too: curl -X PUT -F "file=@train.parquet" (no Content-Type header).
+until STATE=$(curl -s "${auth[@]}" "$BASE/volumes/$VOL/data/jobs/$JOB?wait=25" | jq '.data') \
+  && jq -e '.status == "succeeded" or .status == "failed"' <<<"$STATE" >/dev/null; do :; done
+jq '.result // .error' <<<"$STATE"
 
 # List the data-half files, each with its own head version.
 curl -s "${auth[@]}" "$BASE/volumes/$VOL/data/files" | jq '.data'
@@ -448,7 +463,9 @@ curl -s "${auth[@]}" -o train.parquet \
 ```
 
 From Python: `client.volumes.upload_file(vol_id, "train.parquet", "datasets/train.parquet")`
-streams the file the same way (`write_data_file` for text or small in-memory bytes);
+streams the file the same way and waits for its Job (`write_data_file` for text or small
+in-memory bytes; `fetch_data_file_from_url` downloads a public https file into the volume;
+`delete_data_folder` waits for its Job too);
 `client.volumes.download_file(vol_id, "datasets/train.parquet", "train.parquet")` saves one
 to disk a block at a time (`read_data_file` returns a small file's bytes).
 
