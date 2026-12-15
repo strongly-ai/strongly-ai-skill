@@ -1,14 +1,13 @@
 # FinOps
 
 Strongly **FinOps** tracks what the platform spends and lets you act on it. Costs
-come from Kubecost and the platform ledger; you **query** them by dimension and
-time. **Budgets**, **Resource groups** and **Schedules** are configuration you
-create and manage (schedules auto-stop resources off-hours
-to save money).
+come from the platform's hourly cost records; you **query** them by dimension and
+time. **Budgets** and **Resource groups** are configuration you create and
+manage.
 
 Read this when the task is: reporting spend or trends, finding cost drivers or
-anomalies, checking savings, managing budgets, organizing resources into groups
-for cost rollups, or scheduling resources to stop and start on a timetable.
+anomalies, checking savings, managing budgets, or organizing resources into
+groups for cost rollups.
 
 **Who a cost belongs to.** Every cost is **Strongly's** (what the platform costs
 with no user load: its load balancers, control plane, its services at steady
@@ -24,14 +23,14 @@ passing its user's `X-Strongly-User-Token` makes it that app user; a
 sub-workflow its parent's user; a schedule or webhook the deployer); who it
 runs as stays its deployer. Whatever the platform grew by for a workload (its
 share of a platform service's scale-up, the idle capacity and daemons of the
-nodes it ran on, its network and storage, the S3 requests it made) is part of
-that workload's cost. S3 requests (`Object storage requests (S3)`) are counted
-for a workflow's runs (its storage, its nodes, its S3 data sources) and a
-volume's reads and writes, priced at the account's own S3 request prices; a
-bucket in another AWS account is on that account's bill and is not booked.
-Shared resources are divided each hour by use, every share keeping its owner:
-app pods by viewers' request time, add-ons by the request time of the apps
-that use them, deployed workflow pods by run time. Credits are per
+nodes it ran on, its network and storage, the object storage requests it made)
+is part of that workload's cost. Object storage requests (the component shown
+as `Object storage requests (S3)`) are counted for a workflow's runs (its
+storage, its nodes, its object storage data sources) and a volume's reads and
+writes; a bucket in your own cloud account is on that account's bill and is not
+booked. Shared resources are divided each hour by use, every share keeping its
+owner: apps by viewers' request time, add-ons by the request time of the apps
+that use them, deployed workflows by run time. Credits are per
 organization. User budgets watch what the user owns.
 
 **Auth** follows `SKILL.md`. Outside Strongly send `X-API-Key` to `$HOST/api/v1`;
@@ -43,8 +42,8 @@ BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")
 # Inside Strongly (a workspace, app or job): BASE="$STRONGLY_API_URL/api/v1"; auth=()   # signed in as you, no key
 ```
 
-**Scopes.** Reads need `finops:read`; creating or changing resource groups and
-schedules needs `finops:write`. Every response is
+**Scopes.** Reads need `finops:read`; creating or changing budgets and resource
+groups needs `finops:write`. Every response is
 the standard envelope (see `SKILL.md`): `data` on success, lists page with `cursor` / `meta.nextCursor`, and a failure is problem details whose `detail` and `code` to surface.
 
 ---
@@ -89,9 +88,8 @@ Choosing the right one:
   default) lists each Organization (Owner) and one `strongly` row; then
   `groupBy=owner` with `orgId`, `groupBy=user` with `ownerId`,
   `groupBy=workload` with `userId`, `groupBy=component` with `workload` (its own
-  pods, its network, the platform services it scaled, node idle and daemons,
-  its storage, its S3 requests). Each level adds up to the row above. `orgId=strongly` opens
-  Strongly's own costs (`groupBy=workload`, groups `strongly:<id>`).
+  compute, its network, the platform services it scaled, node idle and daemons,
+  its storage, its object storage requests). Each level adds up to the row above.
   `groupBy=type` totals the workloads of each type (`app`, `addon`,
   `workflow`, `workspace`, `self-hosted-model`, ...); `resourceType` keeps one
   type. Use `gpuCost` from the split to quantify GPU spend.
@@ -113,30 +111,23 @@ Choosing the right one:
 | `GET /finops/costs/trends` | `window`, `granularity` (`hourly`\|`daily`\|`weekly`\|`monthly`), `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload` | Time series of `{ timestamp, cost }`, each point broken down by `groupBy` when given |
 | `GET /finops/costs/monthly` | `months`, `year` | Monthly entries + average/highest/lowest summary |
 | `GET /finops/costs/daily` | `startDate`, `endDate`, `resourceType` | Daily entries + total/average/trend |
-| `GET /finops/costs/breakdown` | `window`, `groupBy` (`org`\|`owner`\|`user`\|`workload`\|`component`\|`type`\|`namespace`), `orgId`, `ownerId`, `userId`, `resourceType`, `workload`, `namespace`, `limit`, `cursor` | Per-group `totalCost` + cpu/ram/gpu/storage/network split, most expensive first, one page at a time (`groupCount` and `totalCost` cover every group; `nextCursor` reaches the next page); the groups add up to the row they open |
+| `GET /finops/costs/breakdown` | `window`, `groupBy` (`org`\|`owner`\|`user`\|`workload`\|`component`\|`type`), `orgId`, `ownerId`, `userId`, `resourceType`, `workload`, `limit`, `cursor` | Per-group `totalCost` + cpu/ram/gpu/storage/network split, most expensive first, one page at a time (`groupCount` and `totalCost` cover every group; `nextCursor` reaches the next page); the groups add up to the row they open |
 | `GET /finops/costs/top-drivers` | `window`, `limit` | The most expensive workloads, with organization, owner, GPU cost + efficiency |
-| `GET /finops/costs/realtime` | `window` (`1h` default, `6h`, `24h`, `7d`), `namespace` | Each workload's cost over the newest hours the ledger records, through `recordedThrough`; 409 `ledger-not-recorded` when none is |
+| `GET /finops/costs/realtime` | `window` (`1h` default, `6h`, `24h`, `7d`) | Each workload's cost over the newest hours the ledger records, through `recordedThrough`; 409 `ledger-not-recorded` when none is |
 | `GET /finops/costs/per-execution` | `window` (default `30d`), `workflowId` | Each workflow's `totalCost`, `runs`, `costPerRun` (null with no run) |
 | `GET /finops/costs/historical` | `startDate`, `endDate`, `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload` | The breakdown over a date range |
-| `GET /finops/costs/efficiency` | `window`, `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload`, `namespace` | CPU and memory used against requested, overall and per group |
+| `GET /finops/costs/efficiency` | `window`, `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload` | CPU and memory used against requested, overall and per group |
 | `GET /finops/costs/forecast` | `weeks` (1-52, default 13) | `historical`, `predictions` (days), `weeks`, `total`, each with `predicted`/`lowerBound`/`upperBound`; `interval` (0.95), `model` |
 | `GET /finops/costs/anomalies` | `days`, `threshold` | Detected anomalies for the window |
 | `GET /finops/costs/savings` | `category`, `minSavings` | Rightsizing recommendations + total potential savings |
-| `GET /finops/data-health` | (none) | Cost-collection coverage, data gaps, organization-hours not composed, hours Kubecost built only part of (not charged until whole), hours the cost refresh could not read or record, with why (not charged until recorded) |
-| `GET /finops/reconciliations` | `limit`, `cursor` | Platform admins: the installation's AWS bill day by day (its account and its cluster's cost-allocation tags only) and how it was allocated: `organizationsUsd`, `stronglyUsd`, `unallocatedUsd` (should be 0), per category `billUsd`, `pricedUsd`, `factor`, `workloadsUsd`, `stronglyUsd`, `status` (`reconciled`, `strongly`, `not-on-bill`) |
-| `GET /finops/reconciliations/:id` | `:id` = `YYYY-MM-DD` | One day with every Cost Explorer line per category (`lines`) |
+| `GET /finops/data-health` | (none) | Cost-collection coverage, data gaps, hours not yet fully recorded (not charged until whole), with why |
 
 Notes that save a wrong call:
-- A workload's `network` cost (component `network`) is its pods' data transfer
+- A workload's `network` cost (component `network`) is its data transfer
   (internet, cross-zone, cross-region) and the load balancer traffic an app or
-  workspace served; node hours and volumes are priced at the bill (Kubecost's
-  list price scaled by the day's factor), and what no workload caused is Strongly's.
-- S3 requests are the workload's that made them: a workload's pods name their AWS
-  session `<type>.<id>` and the buckets' access logs say who called; a run's are
-  counted by the run; Requester Pays requests (RequestPayer "requester") are
-  on this installation's bill and its workload's.
-- Requests to `strongly-shared` (assets) and `strongly-telemetry`
-  (instrumentation) are not FinOps costs: tracked separately, never booked.
+  workspace served; what no workload caused is Strongly's.
+- Object storage requests are booked to the workload that made them; a run's
+  are counted by the run.
 - There is no `compareWindow` on `top-drivers`; compare periods with
   `costs/monthly` or `trends` (its `changePercent` is on the previous period).
 - A change on the previous period (`changePercent`, `spendTrend`, a row's
@@ -152,9 +143,9 @@ Notes that save a wrong call:
 
 ## 2. Budgets
 
-The Budgets page's rule holds over REST: a platform admin manages every budget,
-an organization's owners and admins only their own organization's (another
-organization's budget is 404; anyone else is 403). Amounts are US cents.
+The Budgets page's rule holds over REST: an organization's owners and admins
+manage their own organization's budgets (another organization's budget is 404;
+anyone else is 403). Amounts are US cents.
 Confirm a new budget's scope, amount and thresholds with the user first.
 
 ```bash
@@ -173,8 +164,8 @@ curl -s -X DELETE "${auth[@]}" "$BASE/finops/budgets/<budgetId>"       # 204
 
 | Endpoint | Params | Notes |
 |---|---|---|
-| `GET /finops/budgets` | `scopeLevel`, `status`, `q`, `limit`, `cursor` | `scopeLevel` one of `platform`, `organization`, `user`, `resourceGroup`, `resource`, `resourceType`, `tag`; `status` one of `active`, `paused`, `exhausted` |
-| `GET /finops/budgets/:id` | path `id` | 404 if not in the caller's tenant |
+| `GET /finops/budgets` | `scopeLevel`, `status`, `q`, `limit`, `cursor` | `scopeLevel` one of `organization`, `user`, `resourceGroup`, `resource`, `resourceType`, `tag`; `status` one of `active`, `paused`, `exhausted` |
+| `GET /finops/budgets/:id` | path `id` | 404 if not in the caller's organization |
 | `POST /finops/budgets` | `name`, `organizationId`, `scope`, `budget`, `thresholds`; `description`, `notifications`, `enabled` | 201 with the budget; unique threshold percents, at most one `pause` |
 | `PATCH /finops/budgets/:id` | any create member | JSON Merge Patch; only `description` may be `null` (removed) |
 | `POST /finops/budgets/:id/pause`, `/resume` | path `id` | the budget, `status` `paused` / `active`; clears `stopped` |
@@ -182,11 +173,11 @@ curl -s -X DELETE "${auth[@]}" "$BASE/finops/budgets/<budgetId>"       # 204
 
 A budget's `notifications.email` says whether it also emails its alerts (they are
 bell notifications either way); `notifications.mode` is `immediate` or `digest`.
-An alert goes to the budget's recipients (platform admins, or the org's owners and
-admins) and to the owner, and other tracked user, of each workload that spent in
+An alert goes to the budget's recipients (the org's owners and admins) and to
+the owner, and other tracked user, of each workload that spent in
 it this period; those see only their own workloads (`metadata.workloads`). App
 users (role `app`) are never alerted: they see only their app cards.
-AI Gateway spend is its self-hosted models' pods: a `self_hosted_model` budget.
+AI Gateway spend is its self-hosted models: a `self_hosted_model` budget.
 
 Archiving a user stops their budgets: every budget scoped to them and every budget
 of an organization archived with them is paused (`enabled` false) with `stopped`
@@ -234,86 +225,9 @@ and the call returns a validation error.
 
 ---
 
-## 4. Schedules
-
-A **resource schedule** stops the apps, add-ons, workspaces and self-hosted
-models in its scope at a daily stop time and starts them at a start time, so
-they are not running (and billing) off-hours. Full CRUD, plus pause/resume,
-run-now, history, the resources it controls, and **overrides** that keep one
-resource out of its stops until a time. Only platform administrators manage
-schedules (any other key gets `403`). Reads need `finops:read`; changes need
-`finops:write`.
-
-```bash
-# Create: name, scope, schedule all required
-SID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -d '{
-  "name": "Dev stop overnight",
-  "scope": { "type": "resource_group", "resourceGroupId": "'"$GID"'" },
-  "schedule": {
-    "timezone": "America/New_York",
-    "daysOfWeek": [1,2,3,4,5],
-    "startTime": "08:00",
-    "stopTime": "19:00"
-  }
-}' "$BASE/finops/schedules" | jq -r '.data._id')
-
-# Pause / resume / run a stop or start now
-curl -s -X POST "${auth[@]}" "$BASE/finops/schedules/$SID/pause"
-curl -s -X POST "${auth[@]}" "$BASE/finops/schedules/$SID/resume"
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -d '{"action":"stop"}' \
-  "$BASE/finops/schedules/$SID/execute"
-
-# Runs, newest first, each with every resource's result
-curl -s "${auth[@]}" "$BASE/finops/schedules/$SID/history?limit=20" | jq '.data'
-
-# What the schedule controls now; skippedUntil is set while an override keeps it running
-curl -s "${auth[@]}" "$BASE/finops/schedules/$SID/resources" | jq '.data'
-
-# Keep one resource running through the stops until a time (its starts still apply)
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -d '{
-  "resourceType": "workspace", "resourceId": "'"$WSID"'",
-  "skipUntil": "2026-10-14T23:00:00Z", "reason": "evening demo"
-}' "$BASE/finops/schedules/$SID/overrides"
-
-# An override's id is the resource: <resourceType>:<resourceId>
-curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' -d '{"skipUntil":"2026-10-15T01:00:00Z"}' \
-  "$BASE/finops/schedules/$SID/overrides/workspace:$WSID"
-curl -s -X DELETE "${auth[@]}" "$BASE/finops/schedules/$SID/overrides/workspace:$WSID"
-```
-
-`scope` shape: `type` is `platform` (every schedulable resource), `user` (also
-pass `userId`: the resources that user owns), or `resource_group` (also pass
-`resourceGroupId`).
-
-`schedule` shape: `timezone` (IANA name), `daysOfWeek` (integers, `1`=Monday to
-`7`=Sunday), and `startTime` / `stopTime` as `"HH:MM"` 24-hour local strings.
-Supply at least one of start/stop.
-
-| Endpoint | Method | Scope | Notes |
-|---|---|---|---|
-| `/finops/schedules` | GET | `finops:read` | query: `q`, `status`, `scopeType`, `enabled` (`"true"`\|`"false"`), `limit`, `cursor` |
-| `/finops/schedules` | POST | `finops:write` | body: `name`, `scope`, `schedule` (+ optional `description`, `enabled`) |
-| `/finops/schedules/:id` | GET | `finops:read` | the schedule, with `nextStopAt`, `nextStartAt`, `overrides`, `executionHistory` |
-| `/finops/schedules/:id` | PATCH | `finops:write` | body: any of `name`, `description`, `scope`, `schedule`, `enabled` |
-| `/finops/schedules/:id` | DELETE | `finops:write` | `204` |
-| `/finops/schedules/:id/pause` | POST | `finops:write` | Stop acting until resumed |
-| `/finops/schedules/:id/resume` | POST | `finops:write` | Act again at its times |
-| `/finops/schedules/:id/execute` | POST | `finops:write` | body `action`: `stop` or `start`; answers the run |
-| `/finops/schedules/:id/history` | GET | `finops:read` | runs, newest first; `limit`, `cursor` |
-| `/finops/schedules/:id/resources` | GET | `finops:read` | resources it controls, `skippedUntil` per resource |
-| `/finops/schedules/:id/overrides` | GET | `finops:read` | overrides, latest `skipUntil` first |
-| `/finops/schedules/:id/overrides` | POST | `finops:write` | body `resourceType`, `resourceId`, `skipUntil` (+ `reason`); `409` if it has one |
-| `/finops/schedules/:scheduleId/overrides/:id` | PATCH | `finops:write` | body `skipUntil` and/or `reason` |
-| `/finops/schedules/:scheduleId/overrides/:id` | DELETE | `finops:write` | `204`; stops apply to the resource again |
-
----
-
 ## Checklist
-- [ ] Reads use `finops:read`; resource-group and schedule mutations use `finops:write`.
+- [ ] Reads use `finops:read`; resource-group mutations use `finops:write`.
 - [ ] Match the cost question to the endpoint: series (`trends`), grouped (`breakdown`), ranked (`top-drivers`), forecast/anomalies/savings/efficiency for their names.
 - [ ] Use exact `groupBy` / `resourceType` values on `breakdown` (wrong values fall back or return empty).
-- [ ] Budgets are list/get only; never attempt create/update/delete on them.
+- [ ] Budgets are managed by the organization's owners and admins; confirm scope, amount and thresholds with the user before creating or changing one.
 - [ ] Removing a group member requires `resourceType` in the query, not just the id.
-- [ ] Schedule `scope.type` drives which extra id you pass (`userId` or `resourceGroupId`); `schedule` needs `timezone`, `daysOfWeek` (1=Monday..7=Sunday), and at least one of `startTime`/`stopTime`.
-- [ ] After `execute`, read `schedules/:id/history` to confirm the run rather than assuming it fired.
-- [ ] To keep one resource running through a schedule's stops, add an override (the resource must be in `schedules/:id/resources`); do not pause the whole schedule.

@@ -3,7 +3,7 @@
 The Strongly **Marketplace** is a catalog of ready-to-run **offerings** (apps and
 agents). A user browses the catalog, reads an offering's deploy config and
 license, then **deploys** it into their own account. A deployed offering
-becomes a normal Strongly **app** (built, deployed to Kubernetes, served behind
+becomes a normal Strongly **app** (built, deployed, served behind
 the proxy), so once it is running you manage it exactly like any other app. The
 platform also ships installable **plugins** (platform extensions such as DataHub)
 that you install into your account rather than deploy as an app; see §6.
@@ -241,8 +241,8 @@ moment of use. The event is idempotent per `idempotencyKey`, so a retry never
 double-counts.
 
 Only the **offering's own deployed app** records its usage. The app calls the
-platform from inside its pod at `$STRONGLY_API_URL/api/v1` with **no API key**:
-the pod's auth-proxy signs the call with the app's own workload identity. An
+platform from inside the app at `$STRONGLY_API_URL/api/v1` with **no API key**:
+the platform signs the call with the app's own identity. An
 API key (even one with `offering-usage:write`), a browser session, or any other
 workload is refused with **403**, whoever holds it.
 
@@ -285,9 +285,9 @@ installed and enabled it augments the platform. The current example is
 **DataHub**, which pushes workflow lineage and ML model / AutoML / drift metadata
 to a DataHub catalog. Plugins live under `/plugins/*`.
 
-Managing plugins is restricted: in single-tenant only an admin may install or
-manage them; in multitenant an admin or a developer may (scoped to their org). A
-call without that access returns **403**.
+Managing plugins is restricted to the people your installation allows (an
+admin, and on some installations also a developer, for their own organization).
+A call without that access returns **403**.
 
 ```bash
 # Browse the plugin catalog (a plain array; each entry: id, displayName,
@@ -495,4 +495,4 @@ blocks like this (VoiceStudio):
 - [ ] Poll `/marketplace/deployments/:id/status` (by the deployment's `_id`) until `status` is `complete`; never claim success before that; read `error` on `failed`.
 - [ ] Once complete, treat `result.appId` as a normal app and use `references/apps.md` (`/apps` routes, proxy, identity, manifest).
 - [ ] Usage events: one per use, unique `idempotencyKey`, positive `quantity`; a 200 `deduplicated:true` is success, not an error.
-- [ ] Plugins: browse `GET /plugins`, install with `POST /plugins/instances` (`pluginId`, `values` matching the plugin's `configSchema`; `marketplace:deploy`); `PATCH /plugins/instances/:id` `{enabled}` turns one on or off and `DELETE` uninstalls it; managing them needs admin (or developer in multitenant).
+- [ ] Plugins: browse `GET /plugins`, install with `POST /plugins/instances` (`pluginId`, `values` matching the plugin's `configSchema`; `marketplace:deploy`); `PATCH /plugins/instances/:id` `{enabled}` turns one on or off and `DELETE` uninstalls it; managing them needs an admin (or, on some installations, a developer).

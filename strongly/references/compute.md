@@ -41,7 +41,7 @@ the create call alone.
 
 ## 1. Workspaces
 
-A workspace is a single IDE pod: `environmentType` picks the IDE (`jupyter` for
+A workspace is a single IDE: `environmentType` picks the IDE (`jupyter` for
 JupyterLab, `vscode` for VS Code server, `rstudio` for RStudio Server, or `custom`
 for an IDE your environment's image runs itself, on `customPort`, default 8888).
 Sizing is required and is a separate axis: pass a saved `environmentId` (section 2;
@@ -63,9 +63,9 @@ take their share out of it).
 | `POST /workspaces/:id/restart` | `workspaces:write` | Restart. |
 | `GET /workspaces/:id/status` | `workspaces:read` | Live status (poll this until running). |
 | `GET /workspaces/:id/metrics` | `workspaces:read` | CPU / memory usage. |
-| `GET /workspaces/:id/pod` | `workspaces:read` | What runs it now: `phase`, `restartCount`, each container (`kind` `main` / `sidecar` / `init`, `ready`, `restartCount`, `state`, `lastTerminated` with `reason` such as `OOMKilled` and `exitCode`), and `pendingReasons` (the scheduler's answer, a waiting container, Warning events). `404` when stopped. Read it when a workspace is stuck starting or restarts. |
-| `GET /workspaces/:id/time-series` | `workspaces:read` | CPU and memory over time from Kubecost's hourly records (`window` `24h`, `7d`, `30d`). |
-| `GET /workspaces/:id/logs` | `workspaces:read` | Container logs. `type` is `pod` (the IDE's own log, the default) or `deploy` (its Kubernetes rollout). |
+| `GET /workspaces/:id/pod` | `workspaces:read` | Why it is starting, waiting or restarting: `phase`, `restartCount`, `lastTerminated` `reason` (such as `OOMKilled`, out of memory) and `pendingReasons`. `404` when stopped. Read it when a workspace is stuck starting or restarts. |
+| `GET /workspaces/:id/time-series` | `workspaces:read` | CPU and memory over time, from hourly records (`window` `24h`, `7d`, `30d`). |
+| `GET /workspaces/:id/logs` | `workspaces:read` | Logs. `type` is `pod` (the IDE's own log, the default) or `deploy` (its start-up log). |
 | `POST /workspaces/:id/sync` | `workspaces:write` | (Inside a workspace, its own id is `$STRONGLY_WORKSPACE_ID`.) Save to durable storage: commit and push the project volume's code to its configured branch (a shared volume's code is read-only: its result is `skipped: read-only`), and save each changed data file, in every volume the user may write, as a new version. Stop/start/restart keep unsynced work; only delete loses it. Sync to make work durable, visible to others, and buildable (an app builds from synced code) (section 5). Answers `202` at once with the sync (`_id`, `status: running`): it runs in the background, data committed in batches. 409 while another sync of the workspace runs. |
 | `GET /workspaces/:workspaceId/syncs/:id` | `workspaces:read` | A sync: `status` `running`, then `completed`, `cancelled` or `failed`; per volume `status`, `progress` (`filesTotal`, `bytesTotal`, `filesSaved`, `bytesSaved`) and `result` (`code`, `data` with `saved`, `changed`, `deleted`, `skipped` files a program was still writing; or `error`, such as the workspace's storage restarting). Poll until it is no longer `running` before building an app or running a job on the data. |
 | `POST /workspaces/:workspaceId/syncs/:id/cancel` | `workspaces:write` | Stop a running sync before its next batch; what it committed stays. |
@@ -191,13 +191,10 @@ workload can be given on it) and `capacity` (`nodes`, `spotNodes`, `allocatable`
 what your organization's workloads `requested`, and your workloads `pending` a machine with
 the scheduler's reasons). Use it to confirm machines scaled down or why a workload waits. A
 workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
-on spot). Pre-warm
-a pool to keep spare nodes hot for faster scheduling, and pin a pool to a specific
-instance family and size. `workloadType` is one of: `general`, `ai`, `mcp`,
-`user-addons`, `user-workspaces`, `user-jobs`, `user-apps`.
+on spot).
 
 **Sizes are the whole workload.** The CPU, memory, GPU count and disk set on a workspace,
-job, app, add-on, self-hosted model, fine-tuning run or workflow worker are its WHOLE size.
+job, app, add-on, self-hosted model, fine-tuning run or deployed workflow are its WHOLE size.
 Strongly's helper services beside the user's code (sign-in proxy, outbound proxy, data
 volume mounts, model cache upload, metrics) are taken OUT of that size, never added on top:
 set 4 GB and the workload uses 4 GB in total. A size too small to hold the helpers is
@@ -207,22 +204,6 @@ created, e.g. "A workspace cannot start: 100 GiB disk asked; the largest machine
 gives one workload 88 GiB." This holds on every path (UI, REST, STAN, SDK). Before choosing
 a large size, read the pool's `allowedSizes` (`instanceType`, `maxCpu`, `maxMemoryGib`,
 `maxDiskGib`, `maxGpus`) and stay at or under the largest entry.
-
-| Method + path | Scope | Purpose |
-|---|---|---|
-| `GET /compute/warm-pools` | `compute:admin` (platform admins) | Get pre-warmed configs for all workload pools. |
-| `PUT /compute/warm-pools/:workloadType` | `compute:admin` (platform admins) | Set a pool config. Required body: `enabled`, `count` (1-5), `instanceCategory`, `instanceSize`. |
-| `DELETE /compute/warm-pools/:workloadType` | `compute:admin` (platform admins) | Remove the size override, restoring the pool's normal allowlist (`204`). |
-
-`instanceCategory` is a family letter (`m`, `c`, `g`, ...); `instanceSize` is one
-of `small`, `medium`, `large`, `xlarge`, `2xlarge`, `4xlarge`.
-
-```bash
-# Keep 2 medium m-family nodes warm for user workspaces.
-curl -s -X PUT "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"enabled":true,"count":2,"instanceCategory":"m","instanceSize":"medium"}' \
-  "$BASE/compute/warm-pools/user-workspaces" | jq '.data'
-```
 
 ---
 
@@ -391,11 +372,11 @@ to a shared volume first.
 share sets whether the sharee may write its **data**. A shared volume shared with
 someone is theirs to choose anywhere (any project's workspaces and jobs, apps,
 fine-tuning, AutoML, Data Forge); a project's volume shared with someone is used
-only inside its own project, never mounted elsewhere. On a single-tenant
-installation sharing also works across organizations (a sharee in another org
-reads or writes the data from their own workspace, with no extra credential
-setup); on a multi-tenant installation a volume is shared only within its
-organization.
+only inside its own project, never mounted elsewhere. Whether a volume can be
+shared with someone in another organization depends on your Strongly
+installation: where it can, the sharee reads or writes the data from their own
+workspace with no extra credential setup; where it cannot, the people you may
+share with are the ones in your organization.
 
 **POSIX on `data/`.** The mount keeps a file's mode (`chmod`; a folder's when it
 is not `755`), symbolic links (relative or absolute) and a file's modification

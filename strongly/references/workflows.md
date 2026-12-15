@@ -248,7 +248,7 @@ Rules the build enforces (it rejects the graph with an actionable error otherwis
 - To call a Strongly app on this platform, use the REST API node (`api`), or the
   API Caller tool (`api-caller`, an agent's), with
   `config.target: "app"`, `appId` (the app's id) and `appPath` (or map the
-  `appPath` input). It calls the app's in-cluster route as the run's owner (the
+  `appPath` input). It calls the app through the platform's app proxy as the run's owner (the
   app gets their `X-Strongly-User-Token`); no auth settings. An External URL on
   an app's browser address (`<platform>/api/proxy/...`, or
   `<slug>.<apps domain>/...`) is refused: use the app target.
@@ -508,7 +508,7 @@ Replay: give the Web Agent node (or an agent's `web_agent` call) `replaySession`
 
 ## 5. Deploy and operate (batch)
 
-Deploy is **async**: it returns `202`, then the K8s controller works for ~30s to a
+Deploy is **async**: it returns `202`, then the deployment takes ~30s to a
 few minutes. Poll status; gate readiness on `health.replicas.ready >= 1`.
 
 ```bash
@@ -576,7 +576,7 @@ reach a node through STRONGLY_SERVICES when its config names it, not here.
 # removes them all. Allowed on a DEPLOYED workflow: its worker rolls with the
 # change (a new worker starts with it before the old one goes, no downtime).
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"environmentVariables": {"MYZOE_DATA_KEY": "a-key", "OLD_SETTING": null}}' \
+  -d '{"environmentVariables": {"MY_DATA_KEY": "a-key", "OLD_SETTING": null}}' \
   "$BASE/workflows/$WID" | jq '.data.environmentVariables'
 ```
 
@@ -587,7 +587,7 @@ are when it starts. They are not part of a version (a restore keeps the current
 ones), `GET /workflows` lists omit them, and a duplicate, clone, template or
 export carries the names with empty values, never a value. `POST /workflows`
 takes `environmentVariables` too. SDK: `client.workflows.update(wid,
-environment_variables={"MYZOE_DATA_KEY": key})`.
+environment_variables={"MY_DATA_KEY": key})`.
 
 ### Secrets (batch, write-only)
 
@@ -598,7 +598,7 @@ copies, versions, logs, spans), and given to every run (draft and deployed) as
 an environment variable of the same name: `os.environ["PACER_PASSWORD"]`.
 
 ```bash
-# Set or replace (editors; an app as its owner via auth-proxy too). A deployed
+# Set or replace (editors; an app calling as its owner too). A deployed
 # workflow's worker rolls with it, no undeploy.
 curl -s -X PUT "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"value": "the-password"}' "$BASE/workflows/$WID/secrets/PACER_PASSWORD"

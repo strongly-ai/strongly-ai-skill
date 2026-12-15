@@ -43,13 +43,13 @@ BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")   # outside Strong
 - **Every row names its owner.** `ownerId` and `ownerName` are always set, and a version's
   `createdBy` / `createdByName` name who wrote it; a renamed user's rows show the new name, a
   deleted user's read `Deleted user <name>`. The platform's own rows (system skills such as
-  `computer-use`, the platform operating prompts) are owned by the system user: `ownerId`
-  `system`, `ownerName` `System`. Every user may read them; no one changes, shares, reassigns
-  or deletes one (`403`, admins too). `duplicate` makes a copy the caller owns.
+  `computer-use`, the platform operating prompts) show `ownerId` `system` and `ownerName`
+  `System`. Every user may read them; no one changes, shares, reassigns or deletes one
+  (`403`, admins too). `duplicate` makes a copy the caller owns.
 - **An agent reads as its owner, never as an admin.** A request a workload makes
   (an agent, a workflow, an app, with its signed token) reaches only the owner's own
-  rows plus rows shared with the owner or public, even when the owner is a platform
-  or org admin. A person calling with an API key or from the UI keeps the admin reach.
+  rows plus rows shared with the owner or public, even when the owner is an
+  organization admin. A person calling with an API key or from the UI keeps the admin reach.
 - **`linkedIds` = agent membership.** Pass agent `workflowId`s to attach a row to
   agents (a row can belong to many). On **list/GET** filters, `linkedIds` is AND
   (a row must belong to ALL supplied ids). On **recall** endpoints
@@ -81,8 +81,8 @@ Durable facts and episodes an agent recalls. Bitemporal (`validFrom`/`validUntil
 | `GET /primitives/memories` | List | `kind, tags, linkedIds, q, asOf, includeInvalidated, limit, cursor` |
 | `POST /primitives/memories` | Create | body: `kind*, content*, summary, tags, category, importance, confidence, links, linkedIds, source, eventTime, validFrom, validUntil, encrypted`; `encrypted: true` makes it readable only by you and your agents, unshareable, fixed once created |
 | `GET /primitives/memories/:id` · `PATCH /primitives/memories/:id` · `DELETE /primitives/memories/:id` | Fetch / update (content change appends a version) / delete | update body adds `changeNote` |
-| `POST /primitives/memories/search` | Hybrid BM25 + dense-vector search with RRF fusion and temporal-decay re-rank; returns `contextBlock` | body: `q*, limit, kind, tags, linkedIds, weights, rrfK, decayHalfLifeDaysOverride, asOf` |
-| `POST /primitives/memories/ingest` | Mem0-style judge for an agent: the agent's own model decides ADD/UPDATE/DELETE/NOOP against its similar memories; the memory joins the agent (no `agentId`: 400; not yours: 403) | body: `content*, kind*, agentId*, tags, candidateK, linkedIds` |
+| `POST /primitives/memories/search` | Search by keywords and meaning together, recent memories ranked higher; returns `contextBlock` | body: `q*, limit, kind, tags, linkedIds, weights, rrfK, decayHalfLifeDaysOverride, asOf` (`weights` balances keyword and meaning matches, `rrfK` how the two rankings are blended, `decayHalfLifeDaysOverride` how fast older memories rank lower) |
+| `POST /primitives/memories/ingest` | Save a memory for an agent, deduplicated: the agent's own model decides ADD/UPDATE/DELETE/NOOP against its similar memories; the memory joins the agent (no `agentId`: 400; not yours: 403) | body: `content*, kind*, agentId*, tags, candidateK, linkedIds` |
 | `POST /primitives/memories/consolidate` | Sleep-time pass: dedup, evict stale, promote used. `dryRun` to preview | body: `config, dryRun` |
 | `POST /primitives/memories/:id/assess` | The quality ruleset's full report (each check); the score is also kept on the row (`scoreResult`) by every write | |
 | `POST /primitives/memories/:id/invalidate` | Mark contradicted/superseded (sets `validUntil=now`) | body: `supersededBy` |
@@ -156,7 +156,7 @@ curl -s -X POST "${auth[@]}" "$BASE/primitives/rules/check" -H 'Content-Type: ap
 
 Checklist:
 - [ ] `must-not` + `enforcementMode:"gate"` (or `both`) for anything you want the gate to block.
-- [ ] Inject matched rules with `POST /primitives/rules/search` (`contextBlock`) AND gate with `/tool-gate` before dispatch.
+- [ ] Inject matched rules with `POST /primitives/rules/search` (`contextBlock`) AND gate with `POST /primitives/rules/check` before dispatch.
 - [ ] Editing a rule creates a new version; restore from `/versions/:n/restore`.
 
 ---

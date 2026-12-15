@@ -1,8 +1,8 @@
 # Agents
 
-A Strongly **agent** is a **workflow run in agent mode as a persistent pod**. You
-build (or promote) a workflow, flip it to `mode: 'agent'`, start a pod for it,
-and then chat with it over threads. Because an agent *is* a workflow, everything
+A Strongly **agent** is a **workflow run in agent mode as a long-running
+service**. You build (or promote) a workflow, flip it to `mode: 'agent'`, start
+it, and then chat with it over threads. Because an agent *is* a workflow, everything
 in `references/workflows.md` applies to its node graph, and its language model is
 an AI Gateway model (`references/ai-gateway.md`).
 
@@ -12,7 +12,7 @@ actually running before you chat it**, holding a conversation, changing its
 model, or tearing it down.
 
 > **The one contract that bites everyone: an agent must be confirmed RUNNING
-> before you chat it.** A freshly created agent is a DRAFT with no pod. Chatting
+> before you chat it.** A freshly created agent is a DRAFT that is not running. Chatting
 > a non-running agent is a DEPLOY failure, not the agent's answer. Always
 > `start` then poll `GET /agents/:id/status` until it reports `healthy`, and read
 > the logs on any empty or null response. Details in section 4.
@@ -25,9 +25,13 @@ BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")   # outside Strong
 # Inside Strongly (a workspace, app or job): BASE="$STRONGLY_API_URL/api/v1"; auth=()   # signed in as you, no key
 ```
 
-An agent is only for the user who made it: it is never shared or made public,
-and another user never sees it (admins can manage it). To give others what an
-agent knows, share its Library items (skills, prompts, knowledge bases).
+An agent is only for the user who made it: it is never made public, and nobody
+else chats with it or changes it. The one way to share an agent is to let
+someone clone it: share it with the `cloner` role ("Agent clones", section 2)
+and they make their own clone of it, which they own. To give others what an
+agent knows without a clone, share its knowledge bases (section 8) and its
+memories, rules and preferences (`references/library.md`); prompts and skills
+have no per-item sharing.
 
 All agent routes carry the `agents:read` or `agents:write` scope. Responses use
 the standard envelope (see `SKILL.md`): `data` on success, lists page with `cursor` / `meta.nextCursor`, and a failure is problem details whose `detail` and `code` to surface.
@@ -42,20 +46,20 @@ Every reliable agent flow is the same shape. Do not skip the poll.
    `POST /workflows/:id/promote` an existing workflow.
 2. **Configure** the brain if needed: `GET/PATCH /agents/:id/config`
    (name, description and graph: `PATCH /agents/:id`).
-3. **Start** the pod: `POST /agents/:id/start`.
+3. **Start** it: `POST /agents/:id/start`.
 4. **Poll** `GET /agents/:id/status` until it reports `healthy`. Check the start
    result's `mcpRegisterFailures` first.
 5. **Create a thread** (`POST /agents/:id/threads`), then **chat**
    (`POST /agents/:agentId/threads/:id/runs`, SSE).
 6. Change model / stop / delete as needed.
 
-A create leaves the agent in DRAFT (no pod). Bringing it LIVE is `start`, **not**
-`redeploy` (redeploy only restarts an already-running pod, see section 6).
+A create leaves the agent in DRAFT (not running). Bringing it LIVE is `start`,
+**not** `redeploy` (redeploy only restarts an already-running agent, see section 6).
 
-An agent always runs as its OWNER, whoever starts it: its pod's token, its
+An agent always runs as its OWNER, whoever starts it: its identity, its
 services and its usage are the owner's (a clone's, its user's), on every start,
-stop, redeploy, wake and base sync. Only its owner, the owner of the app it
-belongs to and platform admins may start, stop or redeploy it (403 otherwise);
+stop, redeploy, wake and base sync. Only its owner and the owner of the app it
+belongs to may start, stop or redeploy it (403 otherwise);
 each is in the audit log with the caller and the owner.
 
 ---
@@ -112,8 +116,8 @@ To let an agent call one of its owner's Strongly apps, add the `api-caller`
 connector with the Strongly app target: `{ "tileId": "api-caller", "label":
 "Call any REST API", "category": "apis", "config": { "target": "app", "appId":
 "<app id>", "appPath": "/api/items" } }` (`appPath` optional: the path used when
-the agent names none). Its API Caller tool calls the app's in-cluster proxy
-route signed as the agent's owner (the app gets their `X-Strongly-User-Token`);
+the agent names none). Its API Caller tool calls the app through the platform's
+app proxy, signed as the agent's owner (the app gets their `X-Strongly-User-Token`);
 no key or token. With `target: "url"` (the default) it calls external URLs
 (`dataSourceId` for credentials) and refuses an app's address on the platform
 (`<platform>/api/proxy/...`; its own `<slug>.<apps domain>/...` answers 401): use the app target.
@@ -152,8 +156,8 @@ base's (read-only on the clone).
 Promote validates that the workflow has a function-calling node, a resolved LLM
 model, and at least one trigger. On a validation failure it returns
 `422 validation-failed` with the per-rule errors in the problem's `errors`. The reverse
-is `POST /agents/:id/demote` (flip back to a plain workflow; it does NOT tear
-down a running pod, so `stop` first).
+is `POST /agents/:id/demote` (flip back to a plain workflow; it does NOT stop
+a running agent, so `stop` first).
 
 ---
 
@@ -215,15 +219,13 @@ reference, "An agent for each user").
   {cloneAddonMode: "separate-space" | "new-addon" | null}`. "separate-space" =
   A separate space in this add-on (one add-on; each clone gets its own
   isolated database and login, made with the clone, removed with its data on
-  delete; isolated by the database's own permissions: Postgres/DuckDB db+owning
-  role, MySQL db+user, MongoDB db+readWrite user, Redis ACL user on
-  `clone_…:*` keys, Milvus 2.5+ db+role, RabbitMQ vhost+user; lower cost);
+  delete; a clone cannot read another clone's space; lower cost);
   "new-addon" = A new add-on of the same type and size per clone. Neo4j,
   Greenplum, SurrealDB, Kafka, MQTT and Milvus before 2.5 offer only
   "new-addon". ASK the owner which. Unchosen: cloning is 400
   `clone-addon-mode-required` (names the add-on); fixed while a clone holds one
   (409 `clone-addon-mode-in-use`). A clone never gets the add-on's own login:
-  its STRONGLY_SERVICES entry carries its space's login and database,
+  the add-on's connection details it receives carry its space's login and database,
   `connection.key_prefix` (Redis: keep every key under it) or
   `connection.vhost` (RabbitMQ). On a clone `GET /agents/:id/addons` shows what
   it holds (space name/database/keyPrefix/vhost, or newAddonId). SDK
@@ -282,8 +284,8 @@ asks for a cap; `null` removes a stored one), `temperature` (0 to 2), `maxTokens
 per-reply limit, `modelMaxOutputTokens` in `GET /agents/:id/config`; changing the
 model sets it to that limit), `responseFormat`,
 `builtInTools` (`tasks` cannot be disabled while the agent or a clone of it has an open or
-fired task: `409 invalid-state`; complete or delete them first), `knowledgeBaseIds`, and the runtime: `onDemandMode` `always-on` (one
-replica stays up) or `on-demand` (it sleeps after `idleTimeoutSeconds`, at least 60,
+fired task: `409 invalid-state`; complete or delete them first), `knowledgeBaseIds`, and the runtime: `onDemandMode` `always-on` (it
+stays running) or `on-demand` (it sleeps after `idleTimeoutSeconds`, at least 60,
 without a message and wakes on the next message, a scheduled task, or its user
 signing in, so it is usually warm by their first question). Unchosen, an agent runs
 always on and the clone an app gives each user runs on demand (`onDemandModeChosen`
@@ -292,7 +294,7 @@ also carries `status` (`running`, `starting`, `idle` while asleep, `error` with
 `statusError`, `stopped`) and `wakeError` (why a wake at sign-in failed). The workflow-level `name` / `description` /
 `nodes` / `connections` and the agent's `timezone` are `PATCH /agents/:id`. **Edits to the operating prompt's text and the session policy
 apply live; every other change, including switching to a different operating
-prompt, needs a redeploy** (section 6) to take effect on a running pod.
+prompt, needs a redeploy** (section 6) to take effect on a running agent.
 `GET /agents/:id/config` returns `applyPending: true` while one is waiting.
 
 **What the agent is told about its tools.** The operating prompt is the agent's own
@@ -312,21 +314,21 @@ agent does not start and its logs say why.
 
 ## 4. Start it, and CONFIRM it is running
 
-Start the pod:
+Start it:
 
 ```bash
 curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/start" | jq '.data'
 ```
 
 Start, stop and redeploy answer what they did, never the agent: `{agentId, ownerId
-(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?}`
-(redeploy of a stopped agent restarts nothing: `status: stopped`, `pod: null`).
+(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?}` (`pod` is the running
+instance; redeploy of a stopped agent restarts nothing: `status: stopped`, `pod: null`).
 Read the agent with `GET /agents/:id`. Start answers `mcpRegisterFailures`. **A
-non-empty `mcpRegisterFailures` means the pod started but is MISSING those
+non-empty `mcpRegisterFailures` means the agent started but is MISSING those
 connectors' tools** (it will answer "I cannot do that" on first use). Do not
 report the agent ready: read `GET /agents/:id/logs`, fix or re-provision the
 connector, and start again. Start is idempotent (a second start answers the
-running agent's live pod). If the model was never resolved, start returns
+running agent). If the model was never resolved, start returns
 `422 unresolved-model-placeholder`: set a real model (section 6) and retry.
 
 Then **poll status until healthy**:
@@ -336,16 +338,16 @@ curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/status" | jq -r '.data.status'
 # starting -> running -> healthy   (poll until "healthy")
 ```
 
-Once the pod is up, `GET /agents/:id/status` reflects the pod's live health, so
+Once it is up, `GET /agents/:id/status` reflects its live health, so
 a truly ready agent reports `healthy`. Other values are `starting`, `running`
-(briefly, before the health probe passes), `stopping`, `stopped`, and `error`.
-`GET /agents` and `GET /agents/:id` report only the raw pod-record status
+(briefly, before the health check passes), `stopping`, `stopped`, and `error`.
+`GET /agents` and `GET /agents/:id` report only the stored status
 (`starting`, `running`, or `stopped`), never the live `healthy`, so poll
 `GET /agents/:id/status` for readiness.
 
 **Why the poll is non-negotiable.** A chat run (`POST /agents/:agentId/threads/:id/runs`) returns
-`409 agent-not-running` only when there is NO pod at all. A pod in `starting` is
-not yet answering: chat it too early and the stream can come back empty or null.
+`409 agent-not-running` only when the agent is not started at all. An agent in
+`starting` is not yet answering: chat it too early and the stream can come back empty or null.
 That empty/null answer is a DEPLOY problem, not the agent's response. When it
 happens, read `GET /agents/:id/logs?lines=200` rather than retrying blindly.
 
@@ -383,7 +385,7 @@ curl -sN -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 ```bash
 # with context beside the user's words
 curl -sN -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"message":"Is this dose too high?","context":"Person: Maya, 41. Medications: lisinopril 10 mg daily."}' \
+  -d '{"message":"Which plan fits me best?","context":"Customer: Maya, team of 12, on the Starter plan since March."}' \
   "$BASE/agents/$AGENT_ID/threads/$THREAD_ID/runs"
 ```
 
@@ -430,8 +432,8 @@ source holds and when to use each or both, never example values.
 `retrievalPlanning.coreTools` (tool names, each once) are offered on every chat turn, in
 that order, after the runtime's own tools (checked against the agent's tools at start).
 The planner adds the tools of its planned calls and, as `offerTools`, the tools that act
-the turn needs; the set is fixed for the turn and never exceeds the per-turn cap
-(`AGENT_MAX_TOOLS_PER_TURN`): a plan naming more fails the run as a schema violation, and
+the turn needs; the set is fixed for the turn and never exceeds the platform's per-turn
+tool cap: a plan naming more fails the run as a schema violation, and
 `find_tools` adds matches only while there is room (past it: `tool_limit_reached`,
 naming the tools offered).
 
@@ -457,8 +459,7 @@ warnings; `503` when the AI gateway cannot lint. The running agent writes its **
 report** at start: `GET /agents/:id/tool-report` (`agents:read`; STAN
 `get_agent_tool_report`; SDK `agents.get_tool_report(agent_id)`) ->
 `{agentId, reportedAt, toolCount, errorCount, warningCount, findings:[{tool, rule,
-severity, path, message}]}`; `PUT` is the agent's own runtime only (by its agent
-identity). Preference keys: `builtInTools.preferences.keys: [{key, description,
+severity, path, message}]}`; the report is read-only to you. Preference keys: `builtInTools.preferences.keys: [{key, description,
 values?}]` makes `set_preference` take only those keys and values (none declared: free
 text, a report warning).
 Inside a run the context is compacted again whenever it nears the budget, and once
@@ -497,7 +498,7 @@ that only read the stream) the run never waits: it follows the agent's rules.
 
 The stream is SSE `data:` lines terminated by `data: [DONE]`. A runtime failure
 arrives as an event `data: {"event":"error","data":{"error":"...","code":"...",
-"status":<n>}}` (for example a `session-cap-reached` 429 from the pod). The
+"status":<n>}}` (for example a `session-cap-reached` 429 from the agent). The
 thread must belong to this agent and to the caller, or chat returns 404/403.
 
 **One run of a thread at a time.** A message sent while a run of the same thread
@@ -612,8 +613,7 @@ tokens written to it). A failed run has its usage too.
 ## 6. Change the model, then redeploy
 
 Swapping the model is a two-step operation. `PATCH /agents/:id/model` sets the
-primary model and optional ordered fallbacks and triggers a `STRONGLY_SERVICES`
-bundle rebuild so the new id is resolvable. It does NOT restart the pod.
+primary model and optional ordered fallbacks. It does NOT restart the agent.
 
 ```bash
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
@@ -625,7 +625,7 @@ To apply the change to a live agent, restart it:
 
 - **Already running:** `POST /agents/:id/redeploy` (restarts it in place so
   pending brain-config and model changes take effect: a rolling restart, the
-  agent keeps answering until the restarted pod is ready). Redeploy is a NO-OP
+  agent keeps answering until the restarted agent is ready). Redeploy is a NO-OP
   on a draft or stopped agent.
 - **Draft or stopped:** `POST /agents/:id/start`.
 
@@ -636,11 +636,11 @@ After either, poll `GET /agents/:id/status` back to `healthy` (section 4).
 ## 7. Stop and delete
 
 ```bash
-curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/stop"      # stop the pod (idempotent)
+curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/stop"      # stop it (idempotent)
 curl -s -X DELETE "${auth[@]}" "$BASE/agents/$AGENT_ID"         # stop, then delete the agent and its records
 ```
 
-`DELETE /agents/:id` stops the agent (its worker deleted, nothing left to start it;
+`DELETE /agents/:id` stops the agent (nothing left to start it;
 else `409` saying why and nothing removed), deletes the
 agent's workspaces, then deletes its workflow and records. `DELETE /workflows/:id`
 on an agent's workflow does the same. Use `demote` (section 2b) instead if you
@@ -1001,8 +1001,8 @@ A share's `scope` takes both the same way, in its one condition or in each condi
   `wholeText` is false). `matchedTotal` 0 means nothing matches: say so or try the documents'
   own words. Page further only while matched results keep coming: `matchedNotShown` above 0
   means more matches are on the following pages.
-- **Full read** when the answer depends on everything: "list every medication ever
-  prescribed", "which contracts renew this year", "how many visits mention headaches",
+- **Full read** when the answer depends on everything: "list every supplier we have
+  ever used", "which contracts renew this year", "how many tickets mention refunds",
   anything that asks for all, every, how many, or a comparison across the collection. A
   search only ranks the sections and shows a passage of each match; it reads none of them
   for the question. The full read takes longer
@@ -1101,13 +1101,26 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:id` | Agent details + live status + node graph |
 | PATCH | `/agents/:id` | Update `name`, `description`, `nodes`, `connections` |
 | GET/PATCH | `/agents/:id/config` | Read / update the brain config (only the fields sent change) |
-| DELETE | `/agents/:id` | Delete (stop pod + remove agent mode) |
-| PATCH | `/agents/:id/model` | Swap primary model + fallbacks (rebuilds bundle) |
-| POST | `/agents/:id/start` | Start the pod |
-| POST | `/agents/:id/redeploy` | Restart a running pod to apply pending changes |
-| POST | `/agents/:id/stop` | Stop the pod |
-| GET | `/agents/:id/status` | Live pod status (poll to `healthy`) |
-| GET | `/agents/:id/logs` | Recent pod log lines (`lines`, `container`) |
+| DELETE | `/agents/:id` | Delete (stop it + remove agent mode) |
+| PATCH | `/agents/:id/model` | Swap primary model + fallbacks |
+| GET/PATCH | `/agents/:id/allowed-features` | What the agent may do (`allowedFeatures`; a clone: its base's) |
+| GET | `/agents/:id/library-references` | The Library items it reads, each with its latest and pinned version (`fromBase` on a clone) |
+| PATCH | `/agents/:agentId/library-references/:id` | Pin an item to a version (`pinnedVersion`; null reads the latest) |
+| GET | `/agents/:id/tool-report` | Its tools checked against the tool-definition standard (read-only) |
+| POST | `/agents/:id/permissions/members` | Share a base to clone (`{userId, role: "cloner"}`) |
+| DELETE | `/agents/:agentId/permissions/members/:userId` | Unshare a base (`clones=keep\|suspend\|delete`, required when they have a clone) |
+| GET | `/agents/clonable` | Agents shared with you to clone |
+| POST | `/agents/:id/clone` | Clone a base you may clone (`timezone`) |
+| GET | `/agents/:id/clones` | A base's clones (`inSync`, `baseSyncError`) |
+| POST | `/agents/:id/sync` | Sync a base's changes to its clones again |
+| POST | `/agents/:id/move` | Move a clone to another base (`baseAgentId`) |
+| GET | `/agents/:id/addons` | What each clone gets of each add-on (`cloneAddonMode`); on a clone, what it holds |
+| PATCH | `/agents/:agentId/addons/:id` | Set an add-on's `cloneAddonMode` (`separate-space`, `new-addon`, null) |
+| POST | `/agents/:id/start` | Start it |
+| POST | `/agents/:id/redeploy` | Restart a running agent to apply pending changes |
+| POST | `/agents/:id/stop` | Stop it |
+| GET | `/agents/:id/status` | Live status (poll to `healthy`) |
+| GET | `/agents/:id/logs` | Recent log lines (`lines`, `container`) |
 | POST/GET | `/agents/:id/threads` | Create / list conversation threads |
 | GET | `/agents/:agentId/threads/:id` | One thread with its messages (id, role, content, createdAt, appData; an answer's runId, tokens, toolCalls) |
 | DELETE | `/agents/:agentId/threads/:id` | Delete a thread |
@@ -1124,6 +1137,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:id/knowledge` | The agent's knowledge catalog |
 | GET | `/agents/:id/knowledge-receipts` | The sections its runs were handed by knowledge reads (`runId`): ids and metadata, never text |
 | POST | `/agents/:id/knowledge/search` | Search the agent's document sections (`query`, `filters`, `sort`) |
+| POST | `/agents/:id/knowledge/read` | Full read: every section the filters select is read for a `question` (`filters`, `sections`, `cursor`); answers findings |
 | POST | `/agents/:id/knowledge/read-text` | The whole text of the sections selected (`maxTokens`, `filters`, `documentIds`) |
 | GET | `/agents/:agentId/knowledge/documents/:id/outline` | A document's section tree |
 | GET | `/agents/:agentId/knowledge/documents/:documentId/sections/:id` | One section's text |

@@ -15,7 +15,7 @@ description: >-
 # Strongly.AI
 
 Strongly is a platform for deploying apps, data, models, agents, and workflows on
-managed Kubernetes. Everything a user can do in the UI is also reachable through
+managed compute. Everything a user can do in the UI is also reachable through
 one REST API at `/api/v1`. Your job is to help the user drive that API correctly.
 
 This file is the map. Deep, per-feature detail lives in `references/<feature>.md`
@@ -50,7 +50,7 @@ which one you're in **before** doing anything else.
 Code or Codex in a Strongly workspace) or inside a deployed **app**. Tell by the
 environment: `STRONGLY_API_URL` and/or `STRONGLY_SERVICES` are set.
 - The platform base URL is already in the environment: **`$STRONGLY_API_URL`**
-  (an in-cluster address the platform sets, in every workspace, job and app); its
+  (an internal address the platform sets, in every workspace, job and app); its
   REST API is `$STRONGLY_API_URL/api/v1`. Make every API call to it.
 - **Links for the user use `$STRONGLY_BASE_URL`**, the platform's public address
   (e.g. `https://app.strongly.ai`). `$STRONGLY_API_URL` cannot be opened from a
@@ -58,7 +58,7 @@ environment: `STRONGLY_API_URL` and/or `STRONGLY_SERVICES` are set.
   `$STRONGLY_BASE_URL/api/workspace-proxy/$STRONGLY_WORKSPACE_ID/port/3000/`;
   a deployed app: `$STRONGLY_BASE_URL/apps/<app id>/view`.
 - **Auth is handled for you.** The platform injects the caller's bearer token on
-  these in-cluster calls, so you do **not** set an `Authorization` header, and you
+  these calls from inside Strongly, so you do **not** set an `Authorization` header, and you
   do **not** ask the user for a key or host. A workspace holds no API key at all;
   API keys are only for calling Strongly from outside it. Just call the API.
 
@@ -89,7 +89,7 @@ Strongly or `$HOST/api/v1` outside.
 **Scopes.** API keys carry scopes (`apps:write`, `apps:deploy`,
 `workflows:write`, `artifacts:read`, …); a call returns `403 scope-required` if
 the key lacks one. Tell the user which scope to add rather than working around
-it. (In-cluster callers inherit the caller's own permissions.)
+it. (Calls from inside Strongly carry the caller's own permissions.)
 
 **Response envelope.** Success is `{ "data": …, "meta": { "requestId" } }`. A list
 is `{ "data": [...], "meta": { "total", "limit", "nextCursor" } }`: pass
@@ -207,6 +207,7 @@ Read the matching reference before doing detailed work in that area:
 | **Addons** (managed Postgres/Mongo/Redis/… provisioned by Strongly) | `references/addons.md` | `/addons`, `/addon-types` |
 | **Data sources** (connect EXTERNAL DBs/warehouses/object stores; data prep) | `references/datasources.md` | `/data-sources`, `/ai-gateway/data-forge` |
 | **Agents** (deploy & chat with Strongly Agents) | `references/agents.md` | `/agents` |
+| **Knowledge bases** (documents an agent searches and reads; create, fill, share) | `references/agents.md` §8 | `/library/knowledge-bases` |
 | **Workflows** (build/run node graphs, batch + streaming) | `references/workflows.md` | `/workflows`, `/workflow-nodes`, `/workflows/-/executions`, `/workflows/alert-rules`, `/streaming-workflows`, `/streaming-sessions` |
 | **MLOps** (AutoML, experiments, fine-tuning, feature store, inference) | `references/mlops.md` | `/mlops/automl-jobs`, `/mlops/experiments`, `/ai-gateway/fine-tuning-jobs`, `/mlops/feature-stores` |
 | **Model registry** (register/version/deploy models) | `references/model-registry.md` | `/mlops/models` |
@@ -216,7 +217,7 @@ Read the matching reference before doing detailed work in that area:
 | **Compute** (workspaces, environments, clusters, node pools, volumes, code sessions) | `references/compute.md` | `/workspaces`, `/environments`, `/compute`, `/volumes`, `/code-sessions` |
 | **Projects** (project + filesystem + Kanban board) | `references/projects.md` | `/projects`, `/projects/:id/board` |
 | **Governance** (policies, gates, evidence, guardrails) | `references/governance.md` | `/governance`, `/ai-gateway/guardrails` |
-| **FinOps** (costs, budgets, resource groups, schedules) | `references/finops.md` | `/finops` |
+| **FinOps** (costs, budgets, resource groups) | `references/finops.md` | `/finops` |
 | **Marketplace** (browse & deploy offerings, metered usage) | `references/marketplace.md` | `/marketplace/items`, `/marketplace/usage-events` |
 | **Library primitives** (memory, rules, prompts, tasks, skills, preferences, pools) | `references/library.md` | `/primitives/memories`, `/primitives/rules`, `/library/prompts`, `/primitives/tasks`, `/library/skills`, `/primitives/preferences`, `/library/pools` |
 | **Imprints** (installable skill + memory bundles) | `references/imprints.md` | `/library/imprints` |

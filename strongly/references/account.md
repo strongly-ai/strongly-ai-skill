@@ -38,7 +38,7 @@ their app, and a user changed to `app` loses every key they held. An app user
 sees only themselves in `GET /users`.
 `GET /me` answers you: your `_id`,
 `username`, `email` and `role`, your `organization` (`_id`, `role`,
-`isMultiTenant`, `isSolo`: that is the org id used in sections 2 and 3), the
+`isSolo`: that is the org id used in sections 2 and 3), the
 `apiKey` the call used (its `_id`, `name`, `keyPrefix`, `scopes`, `expiresAt`) and
 `homeAppId` (an app user's Home App, else `null`). An app user's own credential
 reaches only `GET /me`, `GET /me/app-cards`, `DELETE /me/app-sign-ins/:id` and
@@ -77,22 +77,6 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 `DELETE /me` is irreversible and locks you out immediately; it only ever
 targets the caller (there is no id or body), so it can never delete anyone else.
 
-**Admin-only user management** (needs the `users:admin` scope and an admin role;
-these act on *other* users, not yourself):
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| POST | `/users` | Create a user (`email`, `name`, `role`); answers the user as `GET /users/:id` does plus `temporaryPassword`, shown only here | `users:admin` |
-| PATCH | `/users/:id` | Update another user | `users:admin` |
-| GET | `/users/:id/assets` | Summarize resources a user owns (impact check before archiving) | `users:admin` |
-| POST | `/users/:id/archive` | Archive a user. Their resources are deleted or transferred, the only two choices: when they own anything one is required (neither is `400` `validation-error`), and only a user who owns nothing is archived with neither (`assetAction` `null`). Ask the admin which, and to whom; never choose for them. `transferTo` gives them to one of `GET /users/:id/assets` `transferRecipients` (`{userId, name, email, label}`, label "Name (email)": single-tenant any active admin or developer; multi-tenant any active developer of their organization, never an admin; anyone else is `400`): ownership, access and sharing move (the receiver leaves the share lists), the resources stay in their organization, and FinOps books their cost to the receiver from that moment, running workloads included with no redeploy, while earlier cost stays with the archived user. `deleteResources: true` (not with `transferTo`) deletes their resources under the calling administrator's authority, never as the user. Either way, or when they own nothing, every organization they leave with no active member is archived with them and its Kubernetes namespace removed (single-tenant their own organization; multi-tenant one whose other members are all gone), unless it still holds resources (transferred ones stay where they run); unarchiving the user, in the dashboard only, restores it. Resources include Library records and agent primitives (knowledge bases, pools/Imprints, skills, rules, prompts, memories, artifacts, tasks, preferences), governance solutions and policies, and their STAN sessions, conversations, memories, skills and artifacts, moved or deleted like the rest. Users are never deleted: their memberships (organization, app-user entries, team seats) are archived with them, so they count as no member or seat. Their budgets stop (scoped to them, or of an organization archived with them: `stopped.reason` `user-archived`) and their governance part stops (pending approval requests withdrawn; requests they were to review decided by the reviewers left, or sent to the platform admins); unarchiving restores both. `GET /users/:id/assets` counts them all | `users:admin` |
-| POST | `/users/:id/reset-password` | Reset a user's password | `users:admin` |
-
-There is no unarchive in the API (or STAN or the SDKs): an administrator unarchives a user by
-hand in the dashboard (Add User or Invite with their email offers **Unarchive**; `POST /users`
-and invitations refuse an archived user's email with `409`). Never offer to unarchive through
-the API.
-
 ---
 
 ## 2. Organization, members, and invitations
@@ -118,7 +102,7 @@ answer `404` for it, so the API never brings one back.
 
 | Method | Path | Purpose | Scope |
 |---|---|---|---|
-| GET | `/organizations` | List organizations you belong to (`status`, `limit`, `cursor`); platform admins receive all | `organizations:read` |
+| GET | `/organizations` | List organizations you belong to (`status`, `limit`, `cursor`) | `organizations:read` |
 | GET | `/organizations/:id` | Get one organization | `organizations:read` |
 | PATCH | `/organizations/:id` | Update the organization (owner/admin) | `organizations:write` |
 | GET | `/organizations/:id/members` | List members, enriched with names and emails | `organizations:read` |
@@ -147,7 +131,7 @@ responses; pass them as the last `:id`.
 
 Credits exist only when billing is enabled (otherwise `409 billing-disabled`).
 They are held at the organization level and read by the organization's owner
-and platform admins (`organizations:read`). Amounts are whole credits
+(`organizations:read`). Amounts are whole credits
 (their dollar price is the platform's plan catalog: a purchase answers its
 `chargeCents`), and every amount field's name ends in `Credits`.
 
@@ -161,28 +145,20 @@ and platform admins (`organizations:read`). Amounts are whole credits
 | GET | `/organizations/:id/transactions` | Credit transaction history (`type`, `q`, `sort` one of `createdAt`, `type`, `description`, `amountCredits`, `balanceAfterCredits`; `limit`, `cursor`); each has `amountCredits`, `balanceBeforeCredits`, `balanceAfterCredits` | `organizations:read` |
 | GET | `/organizations/:id/credit-grants` | The org's credit grants, each with per-month issued/used/expired/remaining | `organizations:read` |
 | GET | `/organizations/:organizationId/credit-grants/:id` | One credit grant | `organizations:read` |
-| POST | `/organizations/:id/credit-grants` | Platform admin: create a grant (`label`, `amountCredits`, `startsAt` UTC midnight, `periodCount` (months) or `endsAt`; on Strongly Cloud also `creditExpiry` `period-end` (default) or `annual`) | `organizations:write` |
-| PATCH | `/organizations/:organizationId/credit-grants/:id` | Platform admin: change the months to come: `label`, `amountCredits`, `startsAt`, `periodCount` (merge patch; `startsAt` only before the first month starts); on Strongly Cloud also `creditExpiry`, before the first month starts | `organizations:write` |
-| POST | `/organizations/:organizationId/credit-grants/:id/end` | Platform admin: stop after the current month | `organizations:write` |
-| GET | `/organizations/:id/credit-resets` | Strongly Cloud: the org's allowance resets, newest first (`note`, `expiresAt`, `status` one of `available`, `applying`, `applied`, `expired`, `revoked`; once applied `restoredCredits` and `overdraftPaidCredits`); owner, org admins and platform admins | `organizations:read` |
-| POST | `/organizations/:id/credit-resets` | Platform admin: issue a reset (`note`, `expiresAt` ISO 8601 in the future) | `organizations:write` |
+| GET | `/organizations/:id/credit-resets` | Strongly Cloud: the allowance resets Strongly gave your organization, newest first (`note`, `expiresAt`, `status` one of `available`, `applying`, `applied`, `expired`, `revoked`; once applied `restoredCredits` and `overdraftPaidCredits`); owner and org admins | `organizations:read` |
 | POST | `/organizations/:organizationId/credit-resets/:id/apply` | Owner or org admin: refill this month's allowance to its full amount, once; `overdraftPaidCredits` of `restoredCredits` paid an overdrawn balance first | `organizations:write` |
-| POST | `/organizations/:organizationId/credit-resets/:id/revoke` | Platform admin: revoke a reset not yet applied | `organizations:write` |
+
+Credit grants and allowance resets are given by Strongly; your organization reads them and applies a reset.
 
 ```bash
 curl -s "${auth[@]}" "$BASE/organizations/$ORG_ID/credits" | jq '.data'
 curl -s "${auth[@]}" "$BASE/organizations/$ORG_ID/transactions?limit=50" | jq '.data'
-
-# Platform admin: 50,000 credits ($500) a month for 12 months from 1 November (unused credit expires each month)
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"label":"Partner deal, year 1","amountCredits":50000,"startsAt":"2026-11-01T00:00:00Z","periodCount":12}' \
-  "$BASE/organizations/$ORG_ID/credit-grants" | jq '.data'
 ```
 
 How credits work (the user guide's "How Credits Work" page says the same):
 
-- Your plan's credits are added at the start of each month and expire at the end of that month. An annual plan adds each month's credits at the start of that month too (`subscription_credit`, `subscription_credit_expiry`).
-- On Strongly Cloud every additional credit expires: purchased credits 12 months after their purchase, each purchase on its own (`credit_purchase`, `auto_purchase`; an expired purchase is `credit_purchase_expiry`), and credit a platform admin adds 12 months after it is added (`admin_allocation`; what is left then is `admin_credit_expiry`). On any other install credit a platform admin adds never expires. All of it is forfeited with the rest of your credits when your subscription ends. You can buy any whole number of credits from the platform's minimum purchase; the purchase answer's `chargeCents` is what it costs.
+- Your plan's credits are added at the start of each month and expire at the end of that month. An annual plan adds each month's credits at the start of that month too.
+- On Strongly Cloud every additional credit expires: purchased credits 12 months after their purchase, each purchase on its own, and credit Strongly adds 12 months after it is added. Elsewhere credit added for your organization never expires. All of it is forfeited with the rest of your credits when your subscription ends. You can buy any whole number of credits from the platform's minimum purchase; the purchase answer's `chargeCents` is what it costs.
 - A credit grant adds a set amount of credit every month for a number of months. Each month's grant credit expires at the end of that month; it never rolls over (`grant_credit`, `grant_expiry`). On Strongly Cloud a grant can say otherwise (`creditExpiry` `annual`): each month's credit then expires 12 months after it was added. Started months never change; a `PATCH` applies to the months to come.
 - Plan and grant credit is used first, the soonest-expiring first. Additional credits are used only after it runs out.
 - Usage is always charged in full. If it takes your balance below zero, the next credit that arrives (plan, grant or additional) pays off what you owe first (`overdraft_payoff`, `reference.paidCredits`).
@@ -237,11 +213,10 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/me/push-devices" | jq '.data'
 ```
 
-The platform registers the token with Strongly's push relay (the one service
-holding the iPhone app's APNs key) and then keeps it on your user record, so
-re-registering the same token is safe and just refreshes its timestamp. A
-platform with no relay configured answers `503` naming the missing
-`PUSH_RELAY_URL` / `PUSH_RELAY_KEY`; a relay that refuses answers `502`.
+The platform registers the token for push delivery and keeps it on your user
+record, so re-registering the same token is safe and just refreshes its
+timestamp. A platform where push is not set up answers `503`; a refused
+registration answers `502`.
 
 ```bash
 # Unregister a device (the id is its push token)
@@ -254,8 +229,7 @@ curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/
 - [ ] Auth set per `SKILL.md` (outside Strongly: `X-API-Key`; inside: injected bearer), `$BASE` chosen to match.
 - [ ] Read yourself with `GET /me` first; take `organization._id` from it for the org, credit, and transaction calls.
 - [ ] Self-serve on your own record: `GET`/`PATCH` `/me`, and `DELETE /me` (irreversible, caller-only).
-- [ ] Treat user create/update/archive/reset-password as `users:admin`, acting on other users only; unarchive is by hand in the dashboard only.
 - [ ] Treat org update, member add/remove/role, and invite/cancel as `organizations:write` and org owner/admin.
-- [ ] Credits, transactions and credit grants are read by the org's owner and platform admins; only platform admins create, change or end a grant. Allowance resets are read by the owner, org admins and platform admins, applied by the owner or an org admin, and issued or revoked only by platform admins.
+- [ ] Credits, transactions and credit grants are read by the org's owner. Allowance resets are read by the owner and org admins and applied by the owner or an org admin.
 - [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
 - [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.

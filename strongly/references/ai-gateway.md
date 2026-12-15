@@ -2,7 +2,7 @@
 
 The Strongly **AI Gateway** puts every model behind one endpoint. You register
 models (both **third-party** provider models like OpenAI, Anthropic or Amazon Bedrock, and
-**self-hosted** models the platform deploys on Kubernetes), store the provider
+**self-hosted** models the platform deploys for you), store the provider
 keys, and then call any of them with the same request shape. The gateway adds
 guardrails, semantic caching, and usage analytics (requests and tokens) on top.
 
@@ -93,7 +93,7 @@ embedding model must state it on create (`{ ..., "modelType": "embedding",
 "contextWindow": 8192 }`) and may change it with `PATCH /ai-gateway/models/:id`; a
 self-hosted one takes its own from the deployed model. A knowledge base refuses an
 embedding model that has none. A saved provider key is given by `apiKeyId`
-only when you may use that key (yours, or any key for a platform admin); a
+only when you may use that key (yours, or one shared with you); a
 key you may not use is refused as not found. `cache_config` optionally
 enables the response, semantic and prompt caches (prompt caching on any chat
 or multimodal model certified for it).
@@ -190,7 +190,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/provider-keys?provider=openai&status=acti
 
 ## 3. Self-hosted models: deploy, spin-up, status
 
-A self-hosted model runs as a Kubernetes pod. It is an async resource: `deploy`
+A self-hosted model runs on its own compute. It is an async resource: `deploy`
 returns immediately and the pod finishes later, and a model can be **stopped or
 scaled to zero**, so **poll status before you rely on it** (Golden Rule 3).
 
@@ -401,7 +401,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/models/$ID/time-series?window=30d"       
 | `GET /ai-gateway/analytics/time-series` | Requests, tokens, latency, errors per provider per period | `dateRange`, `granularity` (required: `hourly` with `24h` only, or `daily`), `provider` |
 | `GET /ai-gateway/analytics/providers` | Per-provider models, requests, tokens, latency, users | `dateRange` |
 | `GET /ai-gateway/analytics/callers` | Every caller's calls since a time (up to `until`), most requests first: `callerType`, `callerId`, `callerName` (the name its newest call recorded), `requests`, and `models` with per model `requests`, `inputTokens`, `cachedInputTokens`, `outputTokens`, `reasoningOutputTokens`, `first`, `last`. A call with no caller (your own session or API call) is left out. The requests you may count. Paged. STAN tool `list_ai_usage_callers` | `since` (required), `until`, `modelIds` (required), `userId`, `callerType` (`workflow`, `agent`, `app`, ...), `callerIds` (comma-separated), `limit`, `cursor` |
-| `GET /ai-gateway/analytics/callers/:id` | One caller's (app, agent, workflow) calls since a time, per model: `requests`, `inputTokens`, `outputTokens`, `first`, `last` (a model it did not call is left out). An app's calls, whoever made them, for its owner or a platform admin (anyone else: 404); another caller's, the requests you may count. With `until`, only the calls before it: one finished piece of work (an agent's answer) counts the same whenever it is read. STAN tool `get_ai_usage_caller` | `since` (ISO 8601, required), `until` (ISO 8601, after `since`, else 400; omit for up to now), `modelIds` (comma-separated, required) |
+| `GET /ai-gateway/analytics/callers/:id` | One caller's (app, agent, workflow) calls since a time, per model: `requests`, `inputTokens`, `outputTokens`, `first`, `last` (a model it did not call is left out). An app's calls, whoever made them, for its owner (anyone else: 404); another caller's, the requests you may count. With `until`, only the calls before it: one finished piece of work (an agent's answer) counts the same whenever it is read. STAN tool `get_ai_usage_caller` | `since` (ISO 8601, required), `until` (ISO 8601, after `since`, else 400; omit for up to now), `modelIds` (comma-separated, required) |
 | `GET /ai-gateway/analytics/users` | Per user, most requests first: requests (today's too), tokens, latency, errors, guardrail firings, compliance, trend, last active, name and email. Paged | `dateRange`, `appId`, `limit`, `cursor` |
 | `GET /ai-gateway/analytics/users/:id` | One user: totals, per model, per day and weekday, by hour, calling workloads, error types, guardrail records | `dateRange`, `appId` |
 
@@ -419,10 +419,9 @@ agent's `time-series`, and a workflow run's `ai-usage`. Each is `null` when no
 request counted reported one: not reported, which is not 0.
 
 All analytics routes need scope `ai-gateway:read`. Without `appId` the per-user
-routes count whom you may count (an admin everyone, an organization admin its
-members, anyone else themself). With `appId` they count the calls made through
-that app, every user's and nothing else of theirs: for the app's owner and a
-platform admin; to anyone else the app does not exist (404). An app reading its
+routes count whom you may count (an organization admin its members, anyone
+else themself). With `appId` they count the calls made through that app, every
+user's and nothing else of theirs: for the app's owner; to anyone else the app does not exist (404). An app reading its
 own users' usage calls them signed in as its owner.
 
 ---

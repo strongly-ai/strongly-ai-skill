@@ -1,7 +1,7 @@
 # Addons
 
 A Strongly **addon** is a managed data service (database, cache, message queue,
-vector store) that the platform provisions and runs on Kubernetes for the user.
+vector store) that the platform provisions and runs for the user.
 You pick a type, set CPU/memory/disk, and Strongly deploys it, manages
 credentials, backups, and scaling, and hands you a connection string. Apps and
 workflows consume an addon by id; they never manage the pod.
@@ -66,7 +66,7 @@ ADDON_ID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
        "description":"Primary store for the orders app"}' \
   "$BASE/addons" | jq -r '.data._id')
 
-# Poll live Kubernetes status until it reports running. It is "requested" until the deploy
+# Poll live status until it reports running. It is "requested" until the deploy
 # is accepted, then "deploying". Do NOT skip this.
 until curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/status" | jq -e '.data.status=="running"' >/dev/null; do
   sleep 5
@@ -93,8 +93,8 @@ curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID"          | jq '.data'   # stored c
 curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/status"   | jq '.data'   # live pod state / readiness
 ```
 
-`GET /addons/:id` returns the stored record. `GET /addons/:id/status` queries
-Kubernetes for the live pod state and readiness, and is what you poll after
+`GET /addons/:id` returns the stored record. `GET /addons/:id/status` reads
+the live state and readiness, and is what you poll after
 create, start, restart, or recover.
 
 ---
@@ -140,7 +140,7 @@ curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/logs?lines=200" | jq -r '.data'
 # Current CPU / memory / disk usage.
 curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/metrics" | jq '.data'
 
-# CPU and memory by day over 30 days (Kubecost's hourly records): used, busiest hour, size.
+# CPU and memory by day over 30 days (from hourly records): used, busiest hour, size.
 curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/time-series?window=30d" | jq '.data.points'
 ```
 
@@ -280,7 +280,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"userId":"<userId>","role":"user"}' "$BASE/addons/$ADDON_ID/permissions/members"
 # Stop sharing with them
 curl -s -X DELETE "${auth[@]}" "$BASE/addons/$ADDON_ID/permissions/members/<userId>"
-# Everyone (in a multi-tenant deployment, everyone in its organization) may use it
+# Everyone who can see it may use it (on some installations, everyone in its organization)
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"visibility":"public"}' "$BASE/addons/$ADDON_ID/permissions"
 ```
@@ -295,7 +295,7 @@ Changing the addon stays with its owner and editors whatever its visibility.
 curl -s -X DELETE "${auth[@]}" "$BASE/addons/$ADDON_ID"
 ```
 
-Permanent: deletes the addon and removes its Kubernetes resources. Disconnect it
+Permanent: deletes the addon and everything it runs on. Disconnect it
 from any app first (section 7) so nothing is left pointing at a store that no
 longer exists.
 
@@ -411,7 +411,7 @@ const pool = new pg.Pool({ host: c.host, port: c.port, database: c.database,
 | GET | `/addons/:id/status` | Live K8s pod state / readiness (poll this) | `addons:read` |
 | GET | `/addons/:id/credentials` | Decrypted host/port/user/password/connection string | `addons:read` |
 | GET | `/addons/:id/metrics` | Current CPU / memory / disk usage | `addons:read` |
-| GET | `/addons/:id/time-series` | CPU and memory over time from Kubecost's hourly records (`cpuCores`, `cpuCoresPeak`, `cpuRequestCores`, `memoryBytes`, `memoryBytesPeak`, `memoryRequestBytes`, `runningMinutes`; null where it did not run); `window` `24h` (hourly points) or `7d`/`30d` (daily UTC points, the default `30d`); answers `{window, granularity, start, end, points[{timestamp, …}]}`, every bucket a point, a quiet one zero | `addons:read` |
+| GET | `/addons/:id/time-series` | CPU and memory over time from hourly records (`cpuCores`, `cpuCoresPeak`, `cpuRequestCores`, `memoryBytes`, `memoryBytesPeak`, `memoryRequestBytes`, `runningMinutes`; null where it did not run); `window` `24h` (hourly points) or `7d`/`30d` (daily UTC points, the default `30d`); answers `{window, granularity, start, end, points[{timestamp, …}]}`, every bucket a point, a quiet one zero | `addons:read` |
 | GET | `/addons/:id/logs` | Container logs (`lines`, `since`, `container`) | `addons:read` |
 | POST | `/addons/:id/backups` | Trigger an immediate backup | `addons:write` |
 | GET | `/addons/:id/backup-config` | Automated backup settings (`enabled`, `schedule`, `retention`, `lastBackup`, `nextBackup`) | `addons:read` |

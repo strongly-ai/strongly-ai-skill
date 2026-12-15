@@ -20,7 +20,7 @@ workflows, and operate MLOps, the model registry, and the AI Gateway.
 ## What this is
 
 Strongly is a platform for deploying apps, data, models, agents, and workflows on
-managed Kubernetes. Everything you can do in the Strongly UI is also reachable
+managed compute. Everything you can do in the Strongly UI is also reachable
 through one REST API at `/api/v1`.
 
 This skill teaches Claude to drive that API correctly, the way an expert operator
@@ -59,7 +59,7 @@ help getting work done on Strongly, whether you are:
 | Compute: workspaces, environments, clusters, volumes, code sessions | [`compute.md`](strongly/references/compute.md) |
 | Projects: project filesystem and Kanban board | [`projects.md`](strongly/references/projects.md) |
 | Governance: policies, gates, evidence, guardrails | [`governance.md`](strongly/references/governance.md) |
-| FinOps: costs, budgets, resource groups, schedules | [`finops.md`](strongly/references/finops.md) |
+| FinOps: costs, budgets, resource groups | [`finops.md`](strongly/references/finops.md) |
 | Marketplace: browse and deploy offerings | [`marketplace.md`](strongly/references/marketplace.md) |
 | Library: memory, rules, prompts, tasks, skills, preferences, pools | [`library.md`](strongly/references/library.md) |
 | Imprints: installable skill + memory bundles | [`imprints.md`](strongly/references/imprints.md) |

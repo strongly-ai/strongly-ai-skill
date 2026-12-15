@@ -203,7 +203,7 @@ node with `os.environ`) are patched name by name, on a deployed workflow too (it
 worker rolls with them):
 
 ```python
-client.workflows.update(wf.id, environment_variables={"MYZOE_DATA_KEY": key, "OLD": None})
+client.workflows.update(wf.id, environment_variables={"MY_DATA_KEY": key, "OLD": None})
 ```
 
 **Streaming** (voice and real-time conversation workflows; see also the

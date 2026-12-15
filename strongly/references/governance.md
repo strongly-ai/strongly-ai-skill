@@ -157,8 +157,8 @@ their pending approval requests (the submission carries `withdrawn`
 deciding it answers `invalid-state`, and approval can be requested again), and a
 `user` reviewer entry naming them stops counting: each pending request they could
 review is decided again by the reviewers left (satisfied when they have all
-approved), or, when none is left, sent to the platform admins (an `escalation`
-notification; an admin's decision settles any gate). Decisions they made stand.
+approved), or, when none is left, escalated to an administrator (an `escalation`
+notification; an administrator's decision settles any gate). Decisions they made stand.
 Unarchiving them restores their withdrawn requests and their reviews. Their
 solutions and policies go with their other resources (transferred or deleted).
 

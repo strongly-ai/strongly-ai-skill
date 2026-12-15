@@ -1,7 +1,7 @@
 # Apps
 
 A Strongly **app** is a containerized web app (any framework) that the platform
-builds, deploys to Kubernetes, and serves **behind the Strongly proxy**. Users
+builds, deploys, and serves **behind the Strongly proxy**. Users
 reach it through the platform; the app gets the signed-in user's identity, its
 connected services, and managed compute for free.
 
@@ -74,11 +74,10 @@ answers `409` JSON naming `appUrl`; a websocket upgrade `403`.
 Calling an app from code (not a browser):
 - A script or the SDK outside the platform uses its `address` and sends `X-API-Key`.
 - A workload inside the platform (a job, a workspace, a workflow node, an agent,
-  another app) calls `$STRONGLY_API_URL/api/proxy/<app id>/...` (the dashboard's
-  in-cluster address) with no auth header, the same on every platform, with or
-  without an apps domain: its auth-proxy signs the call as the workload's owner,
-  it never leaves the cluster, and the app is served to that owner by the app's
-  sharing (`403` for an owner it is not shared with). Never call the app's
+  another app) calls `$STRONGLY_API_URL/api/proxy/<app id>/...` with no auth
+  header, the same on every platform, with or without an apps domain: the
+  platform signs the call as the workload's owner, it stays inside the platform,
+  and the app is served to that owner by the app's sharing (`403` for an owner it is not shared with). Never call the app's
   `address` from a workload: that goes out through the internet and carries no
   identity.
 
@@ -90,7 +89,7 @@ with the old prefix keeps loading its assets until rebuilt).
 Never hard-code `/api/proxy/<app id>`: build every link, asset path, router
 basename, redirect and client API base from `STRONGLY_URL` only; the platform
 sets it. It is set right for the install at image build time (build arg) and at
-run time (pod env): `''` (empty) on a platform with an apps domain (the app is
+run time (environment): `''` (empty) on a platform with an apps domain (the app is
 served at the root of its own host), `/api/proxy/<app id>` without one. An empty
 `STRONGLY_URL` means "served at the root", not "missing". `STRONGLY_HOST` is the
 platform URL and `STRONGLY_APP_ID` the app id. A value your app or a client sets
@@ -108,7 +107,7 @@ Facts that drive everything:
   app has `STRONGLY_API_URL` for API calls and `STRONGLY_BASE_URL`, the public
   address, for full links.
 - Calls to platform services (`STRONGLY_API_URL`, the gateway) go through the
-  pod's auth-proxy, which keeps HTTP/1.1 connections open (idle 600s, says
+  platform's connection, which keeps HTTP/1.1 connections open (idle 600s, says
   `Connection: close` whenever it closes one): use the HTTP client's normal
   connection pool; never open a connection per call. Streams (SSE) and
   WebSockets pass through as written.
@@ -278,7 +277,7 @@ until [ "$(curl -s "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/syncs/$SYNC_ID" 
 # 2) Find the volume id (by name) and create the app from it. folderPath is the
 #    folder inside the volume's code that holds strongly.manifest.yaml; omit it
 #    when the app is the whole code. The app needs a size: environmentId, or cpu + memory.
-#    The size is the whole pod: it must be more than the platform's share beside the app
+#    The size is the whole app: it must be more than the platform's share beside the app
 #    (GET $BASE/apps/minimum-size: platform, or withVolumes when it mounts volumes).
 #    To give the app data, pick SHARED volumes in "volumes" (each at
 #    /volumes/shared/<name>/data): a project volume is refused (400 naming it as a
@@ -335,7 +334,7 @@ curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error" | jq -r '.data'
 # The whole build log as a file: a signed download link (5 minutes), fetched without credentials.
 curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url' | xargs curl -s -o build.log
 
-# Deploy the built image, then poll the pod to healthy.
+# Deploy the built image, then poll until the app is healthy.
 curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/deploy"
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/status" | jq -r '.data.rollout.status'    # until "complete" or "failed"
 ```
@@ -389,11 +388,11 @@ Lifecycle: `GET /apps` · `GET /apps/stats` · `GET/PATCH /apps/:id` · `PUT /ap
 `GET /apps/:id/logs` · `GET /apps/:id/metrics` · `GET /apps/:id/time-series` · `DELETE /apps/:id`.
 
 An environment variable's name (create, `PATCH`, `PUT …/env`, a marketplace deploy) is letters,
-digits, `_`, `-` or `.`, not starting with a digit (Kubernetes' rule); any other (`QA=BAD`, `1ST`)
+digits, `_`, `-` or `.`, not starting with a digit; any other (`QA=BAD`, `1ST`)
 is refused with `400 validation-error` naming it, and nothing changes on the app.
 
 `GET /apps/:id/time-series?window=24h|7d|30d` is the app's CPU and memory over time from
-Kubecost's hourly records (the mean used, the busiest hour, its size; null where it did not
+hourly records (the mean used, the busiest hour, its size; null where it did not
 run), for its owner, collaborators and admins; `GET /apps/:id/metrics` measures it now.
 
 `GET /apps/stats` counts the apps `GET /apps` lists, with the same filters (`q`, `status`,
@@ -416,7 +415,7 @@ is an app user's ONLY app: binding one removes them from every other app
 (`removedFromApps` in the answer), and sharing another app with an app user
 whose Home App is set (signed up, invited or bound) is refused `400`; they are
 never offered by other apps. App users without a Home App can be given any app
-(multi-tenant: any app of their org).
+you may share with them.
 
 ### Branded sign-in, the app's own users, and usage
 
@@ -424,11 +423,10 @@ An app can have its own public sign-in, sign-up, forgot-password and sign-out
 pages at `<platform>/app/<slug>/`, with its logo and name, for a customer's or a
 team's own users. Anyone who signs up there becomes an **app user** whose home
 app is this app (they land in it full screen, never in the platform) and is
-listed in the app's permissions. Their organization follows the tenancy mode:
-single-tenant (one user per organization) they get their OWN organization and
-namespace, and their clone of the app's base lives there; multi-tenant they
-join the APP's organization and their clone lives there (binding an existing
-user requires them to be an active member of the app's organization). Either
+listed in the app's permissions. Depending on your Strongly installation they
+either get their OWN organization, with their clone of the app's base in it, or
+join the APP's organization with their clone there (binding an existing user
+then requires them to be an active member of the app's organization). Either
 way the app's admins list and manage them (`GET /apps/:id/users?type=app`) and their
 clone uses the owner's models, tool workflows, workspace and MCP servers.
 
@@ -455,10 +453,10 @@ collaborators and admins follow the platform's own MFA policy instead.
 
 **App admins.** An app admin is a user whose role in the app is `admin` (the
 `appRole` claim in `X-Strongly-User-Token`). The app's owner is `appRole: "owner"`
-(never `admin`); a platform admin who does not own the app is `appRole: "admin"`. Make someone an app admin on the Permissions tab
+(never `admin`). Make someone an app admin on the Permissions tab
 (Users, role selector), with `PATCH /apps/:id/users/:id {"role":"admin"}`, or by
-inviting them with `"role": "admin"`. The owner, app admins and platform
-admins (multi-tenant: also the admins of the app's organization) may invite,
+inviting them with `"role": "admin"`. The owner and app admins (on some
+installations also the admins of the app's organization) may invite,
 resend, revoke, approve waiting users, change roles, add existing users and
 reset passwords. The app reads `appRole` `"owner"` or `"admin"` for its own admin
 features; never an `ADMIN_EMAILS` env var.
@@ -558,7 +556,7 @@ Python SDK: `client.apps.mail`, `update_mail`, `delete_mail`, `send_test_email`.
 
 ### Charging for access (the owner's own Stripe account)
 
-**Needs the Stripe App Payments plugin.** Paid access exists only while the Stripe App Payments marketplace plugin is installed and on for the organization (`POST /plugins/instances` with `pluginId` `stripe-app-payments`, admin; in multi-tenant an organization developer). Without it every paid-access endpoint answers `409 plugin-not-installed` and the app's Permissions tab shows no Paid access card. The plugin refuses to be turned off or uninstalled while any app still charges (`409 invalid-state`).
+**Needs the Stripe App Payments plugin.** Paid access exists only while the Stripe App Payments marketplace plugin is installed and on for the organization (`POST /plugins/instances` with `pluginId` `stripe-app-payments`, by someone your organization allows to manage plugins). Without it every paid-access endpoint answers `409 plugin-not-installed` and the app's Permissions tab shows no Paid access card. The plugin refuses to be turned off or uninstalled while any app still charges (`409 invalid-state`).
 
 An app with branded sign-in can sell access with the owner's OWN Stripe keys
 (no platform fee; nothing goes through Strongly). This is NOT Strongly billing:
@@ -585,7 +583,7 @@ Users of the app pick a plan at `<platform>/app/<slug>/plans` (Stripe Checkout)
 and manage it at `<platform>/app/<slug>/billing` (Stripe Customer Portal; a team
 payer also runs seats, members and invites there). The proxy serves a user
 while a subscription covers them; those who manage the app (the owner, Can edit
-collaborators, app admins, platform admins and, multi-tenant, the organization's
+collaborators, app admins and, on some installations, the organization's
 admins) never need one. Plans are for the app's users (app users, Can use,
 Home App users). Inside the app, link to `_strongly/billing`
 and `_strongly/plans` (`target="_top"`). A covered user's token carries
@@ -598,8 +596,8 @@ A developer can ship their own iPhone app for the app's users, with native
 sign-in screens (no web pages). Its users are app users only, bound to the app
 as their Home App, by the same rules as the branded pages (sign-up open or
 closed, instant or approval access, allowed domains, the agent cloned for each
-user). Only the settings are REST; the sign-in itself is DDP (Meteor), never
-REST: the app proxy runs on the Meteor login token it gives.
+user). Only the settings are REST; the sign-in itself is done by the
+`StronglyAppAuth` Swift package, never by REST calls of your own.
 
 ```bash
 # Turn it on (needs the branded sign-in settings saved; enables Home App).
@@ -609,49 +607,41 @@ curl -s "${auth[@]}" "$BASE/apps/$APP_ID/native-sign-in"   # { appId, nativeSign
 ```
 
 The iPhone app uses the `StronglyAppAuth` Swift package (iOS 17+) with the
-Server URL and App ID shown in the Native apps section of the app's Permissions tab. Over DDP it calls, all with the
-appId: `appSignIn.app`, `appSignIn.signUp` (emails a 6-digit code),
-`appSignIn.verifyEmail`, `appSignIn.sendCode` (`verify-email` | `reset-password`),
-`appSignIn.resetPassword`, `appSignIn.invitation(appId, token)` (the invitation
-behind a link: `{ email, name, role }`), `appSignIn.acceptInvitation(appId, {
-token, name, password, acceptTerms })` (answers `{ status: "active", email }`;
-then sign in as below), Meteor `login` with `{ appSignIn: { appId, email,
-password: { digest, algorithm: "sha-256" }, device: { name, platform, bundleId,
-installId } } }` (answers the login token; refuses platform accounts
-`not-an-app-user`, another app's users `other-app-user`, unconfirmed
-`email-not-verified`, waiting `account-inactive`; a `device` without its
-`installId` is a 400). The session is that install's own (`installId`, made once
-and kept in the Keychain): signing in never signs out the Strongly app, another
-install or a browser, and signing in again on the install replaces only its
-earlier session; it is exempt from the browser 60-minute idle timeout and
-5-session limit, and signs out after 30 days without use (renewed on each use),
-on `logout`, a password reset, or deactivation/archive. The branded web pages
-send no `device`: a browser session.
-`logout`, `appSignIn.sessions`, `appSignIn.endSession`,
-`appSignIn.signOutEverywhere`, `appSignIn.deleteAccount` (password confirmed;
-the platform's account deletion, required by the App Store). Codes are
-single-use, last 10 minutes, take 5 guesses; wrong passwords and codes lock the
-address out of the app for 15 minutes. Signed in, `apps.getProxyUrl` gives the
-app's proxy URL, opened with the `meteor_login_token` cookie (with an apps
-domain it is the app's address, and the native SDK's `openApp()` signs the
-session in there through the app's sign-in handoff; the app gets the
-user as from the web, `X-Strongly-User-Token`); direct REST calls send the
-token as `X-Strongly-Login-Token` and reach only `GET /me` and `DELETE /me`
-(every other route 403 `app-user-restricted`; call the app's own API through
-the proxy instead). Sessions follow the platform's rules (5 per user, 60 minutes idle).
+Server URL and App ID shown in the Native apps section of the app's Permissions tab. The
+package covers the whole flow for that app: reading the app's sign-in settings,
+sign-up (emails a 6-digit code), email verification, sending a code again
+(verify email or reset password), password reset, opening an invitation link
+(its email, name and role) and accepting it (then signing in), email and
+password sign-in, listing and ending the user's sessions, signing out
+everywhere, and deleting the account (password confirmed; required by the App
+Store). Sign-in refuses a Strongly platform account (`not-an-app-user`),
+another app's user (`other-app-user`), an unconfirmed email
+(`email-not-verified`) and a user still waiting for approval
+(`account-inactive`). The session belongs to that install of the iPhone app:
+signing in never signs out the Strongly app, another install or a browser, and
+signing in again on the install replaces only its earlier session; it is exempt
+from the browser 60-minute idle timeout and 5-session limit, and signs out after
+30 days without use (renewed on each use), on sign-out, a password reset, or
+when the user is deactivated or archived. Codes are single-use, last 10 minutes,
+take 5 guesses; wrong passwords and codes lock the address out of the app for 15
+minutes. Signed in, the package's `openApp()` opens the app (with an apps domain,
+at the app's address) signed in as that user; the app gets the user as from the
+web, `X-Strongly-User-Token`. Direct REST calls with the user's sign-in reach
+only `GET /me` and `DELETE /me` (every other route 403 `app-user-restricted`;
+call the app's own API through the proxy instead).
 Chat with the user's agent from the phone as a stream, never a plain request:
 the app relays the platform's run SSE (`POST /agents/:agentId/threads/:id/runs`
 with `Accept: text/event-stream`) unchanged and the phone reads it with
 `AppProxySession.events(path, body:)`. A user's on-demand clone wakes when they
 sign in (or open the app), so it is usually warm by their first question; a
-message to one still asleep wakes its pod: `thread.run.waiting_for_pod` arrives
+message to one still asleep wakes it: `thread.run.waiting_for_pod` arrives
 at once (show "waking"), then `pod_ready`, `message.delta`, `completed`; no
 request timeout applies.
 Face ID sign-in: after an email sign-in, `enableBiometricSignIn(reason:)` asks
-once and keeps the login token only in the Keychain under `.biometryCurrentSet`
+once and keeps the session only in the Keychain under `.biometryCurrentSet`
 (`WhenPasscodeSetThisDeviceOnly`, never synced, unreadable once enrolment
 changes); at launch `signInWithBiometrics(reason:)` reads it after Face ID and
-resumes it with Meteor `login`; `disableBiometricSignIn()` turns it off; sign
+resumes the session; `disableBiometricSignIn()` turns it off; sign
 out and account deletion remove it. `BiometricSignInError` names the case
 (`cancelled`, `failed`, `lockedOut`, `invalidated`, `sessionEnded`, ...); the
 app then shows its email sign-in. The app needs `NSFaceIDUsageDescription`.
@@ -665,7 +655,7 @@ on a consent page that lists the scopes, and the client then sees only that
 user's data. The platform runs the OAuth 2.1 server (PKCE S256, DCR and Client
 ID Metadata Documents, rotating refresh tokens) and checks every request at
 `<platform>/mcp/apps/<appId>` before forwarding it to the app's MCP path.
-Needs branded sign-in; only the owner or a platform admin changes it.
+Needs branded sign-in; only the owner changes it.
 
 ```bash
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/remote-mcp" \
@@ -712,7 +702,7 @@ workers work. A caller with a credential is served as anyone. A platform
 without an apps domain answers `404 public-apps-disabled`.
 
 Requests carry NO identity (no `X-Strongly-User-Token`); while it is a public
-site its pods have NO Strongly API access (the API refuses its token) and it
+site the app has NO Strongly API access (the API refuses its token) and it
 uses only its granted add-ons, data sources and models: a waitlist form writes
 to the app's own database add-on from the app's server route. Only the owner or
 an admin may turn it on, and only after the user acknowledges the risk
@@ -721,8 +711,8 @@ an admin may turn it on, and only after the user acknowledges the risk
 ```bash
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/public-access"     # status off|preparing|live, slug, url, host, pathUrls, risk, conflicts
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/public-access" \
-  -d '{ "enabled": true, "riskAcknowledged": true, "slug": "myzoe-site" }'
-# poll until "status": "live" (its pods restart once without platform access)
+  -d '{ "enabled": true, "riskAcknowledged": true, "slug": "my-site" }'
+# poll until "status": "live" (the app restarts once without platform access)
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/public-access" -d '{ "enabled": false }'
 ```
 
@@ -778,9 +768,9 @@ token:
 - **`Authorization: Bearer <jwt>`**, set for server-to-server / agent calls
   (e.g. a Strongly agent acting in your app as its owning user).
 
-Read either. Verify if the signing secret is present in the pod, otherwise decode
-(the secret lives only in platform services; network isolation is the trust
-boundary). Identity is under `claims.user` (or `claims.owner`):
+Read either. Verify if the signing secret is present in the app's environment,
+otherwise decode (the proxy is the trust boundary: only the platform reaches the
+app). Identity is under `claims.user` (or `claims.owner`):
 
 ```js
 // auth.js (from kanban)
@@ -802,8 +792,8 @@ app.use('/api', (req, _res, next) => {
 Convenience headers also exist (`X-Strongly-User-Id/Email/Name/Roles`,
 `X-Strongly-Org-Id`); the JWT is canonical. The user claim carries two roles,
 never interchangeable: **`appRole`**, the user's role IN THIS APP (`owner` for
-the app's owner, never `admin`; `admin` for an app user given the admin role or a
-platform admin who does not own it; otherwise exactly the role granted: `user`,
+the app's owner, never `admin`; `admin` for a user given the admin role in the app;
+otherwise exactly the role granted: `user`,
 `viewer`): gate the app's features on it, and its admin features on `appRole`
 `"owner"` or `"admin"` (never an
 `ADMIN_EMAILS` env var); and **`role`**, their
@@ -823,8 +813,8 @@ are the agents reference's "Agent clones"; what is app-specific:
 
 The app's **backend** calls `$STRONGLY_API_URL/api/v1` forwarding the request's
 `X-Strongly-User-Token` **unchanged** (never decoded and re-signed, never
-stored: it expires in an hour). The pod's auth-proxy adds the app owner's bearer
-token; on the user's areas (`/agents`, `/primitives`, `/library`) the call acts
+stored: it expires in an hour). The platform adds the app owner's credentials
+to the call; on the user's areas (`/agents`, `/primitives`, `/library`) the call acts
 as the signed-in user, through the app:
 
 - `POST /agents/:id/clone` (the base: one of the app owner's own agents, or one
@@ -848,7 +838,7 @@ as the signed-in user, through the app:
 - App users reach their agents ONLY this way, through their Home App; the
   dashboard stays closed to them. With their own sign-in an app user sees only
   their app cards (name and icon), opens an app full screen, and changes their
-  own password and MFA; every other method, publication and REST route answers
+  own password and MFA; everything else (every other REST route included) answers
   them 403 `app-user-restricted`. Developers and admins through an app are held
   to the same rule.
 - Deleted with its tasks and per-user layer when the app deletes it, the user
@@ -951,8 +941,8 @@ serving.
 
 Hugging Face: every app gets its OWNER's Hugging Face token (Profile >
 Integrations > Hugging Face) as `HF_TOKEN` and `HUGGING_FACE_HUB_TOKEN`, read at
-each deploy, start, restart and environment change (as self-hosted model and
-fine-tuning pods get it). Absent when the owner has none; never set it as an app
+each deploy, start, restart and environment change (as self-hosted models and
+fine-tuning runs get it). Absent when the owner has none; never set it as an app
 variable (the names are the platform's). `GET /apps/:id/platform-environment`
 lists it with the other platform variables.
 
@@ -960,7 +950,7 @@ lists it with the other platform variables.
 block `{ "enabled": true, "minReplicas": 1-20, "maxReplicas": 1-50 (more than
 minReplicas), "cpuThreshold": 1-100, "memoryThreshold": 1-100 (percent of the
 app's size), "scaleUpCooldown": 30-600, "scaleDownCooldown": 60-900 (seconds) }`;
-`"autoscaling": null` turns it off (the app runs `instances`). Kubernetes reads
+`"autoscaling": null` turns it off (the app runs `instances`). The platform reads
 the CPU and memory use itself: there is no polling interval.
 
 **Scale to zero when idle:** `scaleToZero` on `POST /apps` or `PATCH /apps/:id` is
@@ -978,10 +968,10 @@ senders that give up in under a minute.
 ## 5. Artifacts (the Library API)
 
 An **artifact** is a file the app produces for the user (report, export, PDF/HTML,
-document). Store it in the platform Library (S3-backed, encrypted, up to 100 MB)
+document). Store it in the platform Library (encrypted, up to 100 MB)
 instead of the app's ephemeral disk, then hand the user a **signed download link**
-(`POST /library/artifacts/:id/download`) so the download goes browser → S3, not
-streamed back through the app and proxy. The platform issues the link only to a
+(`POST /library/artifacts/:id/download`) so the browser downloads it from storage
+directly, not streamed back through the app and proxy. The platform issues the link only to a
 caller who may read the artifact, records it in the audit log, and the link works
 for **5 minutes**, saved as the artifact's title (`attachment`, never cached).
 Anyone holding the link can use it until it expires: mint it per request, for the
@@ -1005,13 +995,13 @@ curl -s -X POST "$STRONGLY_API_URL/api/v1/library/artifacts" -H 'Content-Type: a
 
 Serving pattern behind the proxy: the app's own endpoint (which knows the user
 from §3) issues a download link and **302-redirects** the browser to it, the heavy
-bytes go browser → S3 directly, only a small redirect passes through the app.
+bytes go straight from storage to the browser, only a small redirect passes through the app.
 
 ```js
 app.get('/download/:id', async (req, res) => {
   if (!req.user) return res.status(401).end();
   const r = await fetch(`${process.env.STRONGLY_API_URL}/api/v1/library/artifacts/${req.params.id}/download`,
-    { method: 'POST' });                          // bearer auto-injected in-cluster
+    { method: 'POST' });                          // bearer auto-injected inside Strongly
   res.redirect(302, (await r.json()).data.url);
 });
 ```
@@ -1081,5 +1071,5 @@ one; `strongly.manifest.yaml` is the file the build reads.
 - [ ] Identity by reading `X-Strongly-User-Token` **or** `Authorization: Bearer`; verify-if-secret-else-decode; no invented user.
 - [ ] Services from `STRONGLY_SERVICES`, matched on `configId`, internal addons hidden.
 - [ ] Artifacts saved to the Library; downloads via 302 to a short-lived pre-signed URL.
-- [ ] After deploy: build `completed` AND pod healthy before declaring success; read build-logs on failure.
+- [ ] After deploy: build `completed` AND app healthy before declaring success; read build-logs on failure.
 - [ ] When unsure about any of this, compare against the **kanban** app.
