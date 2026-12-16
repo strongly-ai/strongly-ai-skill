@@ -334,6 +334,24 @@ is `400 validation-error`. `GET /agents/:id/config` returns
 `update_agent_config`, `get_agent_config`. Applied on redeploy. In the web app it
 is **Text the agent may say word for word** on the Operating Prompt tab.
 
+**Whole quotations.** `takeOutWholeQuotations: true` (off by default) changes how
+a sentence is taken out of the final answer (an unbacked figure or date under
+`groundedAnswers`, an unsourced claim under `sourcedHealthClaims`, a repeat of the
+instructions under `hideWorkings`): when that sentence sits inside a quotation
+(`"…"` or `“…”`), the whole quotation and the sentence introducing it (such as
+`The note says:`) come out with it, so no part of the quotation or a stray quote
+mark is left. Off, the sentence alone is taken out. It does nothing while no
+answer check is on. Only `true` turns it on; a non-boolean is
+`400 validation-error`. `GET /agents/:id/config` returns
+`config.takeOutWholeQuotations` (`false` when not set). STAN/MCP tools:
+`update_agent_config`, `get_agent_config`. Applied on redeploy.
+
+```bash
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"takeOutWholeQuotations":true}' \
+  "$BASE/agents/$AGENT_ID/config"
+```
+
 **What the agent is told about its tools.** The operating prompt is the agent's own
 text; write it about the agent's role and how it works, not about tool names. The
 runtime adds one section per built-in family in `builtInTools` that the agent has
