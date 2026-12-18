@@ -319,11 +319,12 @@ steps or tools. The usual pattern: act on clear decision answers, hand
 low-probability answers and refusals to a chat model or a person.
 
 Models (list them with `GET /ai-gateway/models?modelType=decision`; never
-hardcode an id): TypeSafe `jev-latest` / `jev-1.13.0` (provider `typesafe`,
-65,536 context), Alibaba Cloud Model Studio `decision-model` (provider
-`alibaba`, Qwen, 268,288 context, max 16 questions; the model needs the user's
-workspace endpoint `https://<WorkspaceId>.<region>.maas.aliyuncs.com`, refused
-without it), and the self-hosted catalog model
+hardcode an id): TypeSafe "Jev (latest)" `jev-latest` / "Jev 1.13.0"
+`jev-1.13.0` (provider `typesafe`, 65,536 context, API endpoint optional),
+Alibaba Cloud Model Studio "Qwen decision-model" `decision-model` (provider
+`alibaba`, 268,288 context, max 16 questions; the API endpoint is required:
+the user's workspace endpoint `https://{WorkspaceId}.{region}.maas.aliyuncs.com`,
+refused without it), and the self-hosted catalog model
 `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (one L40S-class GPU, `g6e.xlarge`,
 32,768 context). All accept `choice`, `noul`, `score`; options per question up to 255.
 
@@ -352,17 +353,27 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
   "no" or a low score; escalate it.
 - `confidence` is how sure the model is, **not** calibrated correctness. Pick
   thresholds from the user's labelled examples, not from confidence alone.
-- `400` before the model is called when the model is not a decision model, or a
-  question's type, the question count or the option count is more than it
-  accepts; the detail lists `accepted_question_types`. Fix the request.
+- `400` before the model is called when a question's type is not one the model
+  accepts, or there are too many questions or options; the detail names the
+  accepted types (`accepted_question_types`). A model without decision support
+  is also `400`. Fix the request; do not retry it unchanged.
+- The model page's **Try it** tab (third-party and self-hosted decision models)
+  runs a state (text or JSON) and questions (only accepted types offered) and
+  shows the choice, a probability bar per option, the confidence, or "Not
+  answered" with the reason: point users there to tune wording.
 - SDKs: Python `client.decisions.create(model=..., state=..., questions=...)`,
   JS `await client.decisions.create({ model, state, questions })`.
-- Workflows: the **Decision** node (AI category) takes a decision model picked
-  from the workflow's available models, maps `state` from an upstream output,
-  holds the questions, and outputs `answers` by key; route on them with a
-  Conditional or Switch node. STAN's tool for the same call is `make_decision`.
-- Usage is metered like any gateway call (input tokens; a self-hosted model's
-  GPU time as usual); only figures are kept, never the state or answers.
+- Workflows: the **Decision** node (`nodeId` `decision-ai`, AI category)
+  config: `model` (decision models only) and `questions` (key, type,
+  instructions, criteria). Input `state` (text, object or list); unmapped, the
+  node's whole input is the state. Outputs `answers` (as the gateway returns
+  them), `values` (per key: chosen option, probability of true, or score; `null`
+  when refused), `refusals` (reason per key), `model`, `usage`, `decisionId`,
+  `responseTimeMs`. Route with a Switch/Case or Conditional node on
+  `values.<key>`; a gateway refusal of the request fails the node with its
+  reason. STAN's tool for a direct call is `make_decision`.
+- Metered by input tokens like other models (no output tokens; a self-hosted
+  model's GPU time as usual); only figures are kept, never the state or answers.
 
 ---
 
