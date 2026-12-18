@@ -347,6 +347,10 @@ client.workspaces.start(ws.id)
 # split the two.
 result = client.workspaces.execute(ws.id, "python train.py", cwd="/volumes/local/churn-model/code")
 print(result.exit_code, result.stdout)
+# Cancel a running one: the command and every process it started are killed
+# (status "cancelled", exit_code 137).
+started = client.workspaces.start_execution(ws.id, "python serve.py")
+client.workspaces.cancel_execution(ws.id, started.id)
 ```
 
 Also available: `client.volumes`, `client.finops` (`.costs`, `.budgets`),
