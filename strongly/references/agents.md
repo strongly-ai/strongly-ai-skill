@@ -1123,9 +1123,9 @@ problem details: read `code` and `detail`.
 - **Analytics:** `GET /agents/:id/analytics?days=30` (1 to 365).
 - **Model calls over time:** `GET /agents/:id/time-series?window=30d` (`24h` hourly, `7d`/`30d` daily): requests, errors, tokens (beside `inputTokens`, `cachedInputTokens` and `cacheCreationInputTokens`: the input tokens read from and written to the vendor's prompt cache, `null` when not reported) and mean latency of the agent's AI Gateway calls. Its cost is FinOps': `GET /finops/costs/trends?workload=<agent id>`.
 
-- **Website embed (public chat on a website):** `GET /agents/:id/embed`
+- **Website embed (public chat on a website):** `GET /agents/:id/website-embed`
   (`agents:read`; STAN `get_agent_embed`; SDK `agents.get_embed(agent_id)`,
-  JS `agents.getAgentEmbed(id)`) and `PATCH /agents/:id/embed` (`agents:write`;
+  JS `agents.getAgentEmbed(id)`) and `PATCH /agents/:id/website-embed` (`agents:write`;
   STAN `update_agent_embed`; SDK `agents.update_embed(agent_id, ...)`, JS
   `agents.updateAgentEmbed(id, {...})`). Owner or platform admin only (anyone
   else `404`). A merge patch: members left out stay, `appearance` and `limits`
@@ -1179,7 +1179,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | DELETE | `/agents/:id` | Delete (stop it + remove agent mode) |
 | PATCH | `/agents/:id/model` | Swap primary model + fallbacks |
 | GET/PATCH | `/agents/:id/allowed-features` | What the agent may do (`allowedFeatures`; a clone: its base's) |
-| GET/PATCH | `/agents/:id/embed` | Website embed settings (owner or admin; PATCH is a merge patch, `appearance`/`limits` key by key). `visitorConversationDays` is OPTIONAL: absent = visitor conversations kept until the owner deletes them; 1-365 = deleted that many days after the last visitor message; `null` removes it |
+| GET/PATCH | `/agents/:id/website-embed` | Website embed settings (owner or admin; PATCH is a merge patch, `appearance`/`limits` key by key). `visitorConversationDays` is OPTIONAL: absent = visitor conversations kept until the owner deletes them; 1-365 = deleted that many days after the last visitor message; `null` removes it |
 | GET | `/agents/:id/library-references` | The Library items it reads, each with its latest and pinned version (`fromBase` on a clone) |
 | PATCH | `/agents/:agentId/library-references/:id` | Pin an item to a version (`pinnedVersion`; null reads the latest) |
 | GET | `/agents/:id/tool-report` | Its tools checked against the tool-definition standard (read-only) |
