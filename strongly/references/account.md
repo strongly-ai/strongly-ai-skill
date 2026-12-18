@@ -2,15 +2,16 @@
 
 Your **account** is your identity on the platform (profile, roles), the
 **organization** you belong to (its members, pending invitations, and shared
-credit balance), and your **notification** inbox plus mobile push registration.
+credit balance), your **notifications** plus mobile push registration, and your
+**Inbox** (the messages agents such as STAN send you).
 Everything here is reachable through the same `/api/v1` REST API as the rest of
 the platform.
 
 Read this when the task is: reading or updating the signed-in user's own
 profile, deleting your own account, seeing who is in your organization, inviting
 or removing teammates, checking the organization's credit balance and credit
-transactions, or working with your notifications and registering a mobile push
-device.
+transactions, working with your notifications and registering a mobile push
+device, or reading and managing your Inbox messages.
 
 **Auth** follows the two-context rule in `SKILL.md`: outside Strongly you send
 `X-API-Key` to `$HOST/api/v1`; inside Strongly the platform injects the bearer
@@ -225,6 +226,51 @@ curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/
 
 ---
 
+## 5. Agent Inbox
+
+The Agent Inbox (`/inbox` in the UI, opened from the mail icon in the header, left of
+the notifications bell) holds the messages agents send the user while they are away: results,
+reports, alerts. Today STAN is the only sender. It is separate from
+notifications (the bell, `/notifications`), which carry platform events.
+
+Messages belong to the signed-in user: another user's message answers `404
+not-found`, the same as one that does not exist. A message has `_id`, `from`
+(`{ kind: "stan", id, name }`), `kind` (`update`), `priority` (`normal`, `high`,
+`urgent`), `subject` (one line), `body` (Markdown), `chat` (`{ stanSessionId }`,
+the STAN session it came from, when it has one; open it at
+`/home?stanSession=<id>`), `read`, `starred`, `archived` (booleans), `readAt` and
+`archivedAt` (while set), and `createdAt`.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/me/inbox-messages` | Your messages of a folder, newest first: `folder` (`inbox` = not archived, the default; `starred` = starred, archived or not; `archived`), `unreadOnly`, `q` (subject and body), `limit`, `cursor`. STAN tool `list_inbox_messages` | `inbox:read` |
+| GET | `/me/inbox-messages/unread-count` | `{ count }`: unread messages not archived. STAN tool `get_unread_inbox_count` | `inbox:read` |
+| GET | `/me/inbox-messages/:id` | One message; reading it does not mark it read. STAN tool `get_inbox_message` | `inbox:read` |
+| PATCH | `/me/inbox-messages/:id` | JSON Merge Patch of `read`, `starred`, `archived` (booleans; a field left out stays; `null` or any other field is `400`); answers the message as stored. STAN tool `update_inbox_message` | `inbox:write` |
+| POST | `/me/inbox-messages/mark-all-read` | Mark every unread message read, archived ones too; answers `{ count }`. STAN tool `mark_all_inbox_messages_read` | `inbox:write` |
+
+STAN sends a message with its tool `send_inbox_message` (`subject` one plain
+line, `body` Markdown and complete on its own, optional `priority` `normal`
+(default), `high` or `urgent`). The message is linked to the STAN session it was
+sent from. STAN uses it for a result the user should see while away (what a
+heartbeat watch or a scheduled task found or did), never to answer inside a chat
+the user is in. There is no REST route that sends an inbox message.
+
+```bash
+# Unread messages in the inbox, and the count
+curl -s "${auth[@]}" "$BASE/me/inbox-messages?unreadOnly=true" | jq '.data'
+curl -s "${auth[@]}" "$BASE/me/inbox-messages/unread-count" | jq '.data.count'
+
+# Star one and archive it
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"starred":true,"archived":true}' "$BASE/me/inbox-messages/$MSG_ID" | jq '.data'
+
+# Mark all read
+curl -s -X POST "${auth[@]}" "$BASE/me/inbox-messages/mark-all-read" | jq '.data.count'
+```
+
+---
+
 ## Checklist
 - [ ] Auth set per `SKILL.md` (outside Strongly: `X-API-Key`; inside: injected bearer), `$BASE` chosen to match.
 - [ ] Read yourself with `GET /me` first; take `organization._id` from it for the org, credit, and transaction calls.
@@ -233,3 +279,4 @@ curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/
 - [ ] Credits, transactions and credit grants are read by the org's owner. Allowance resets are read by the owner and org admins and applied by the owner or an org admin.
 - [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
 - [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.
+- [ ] Inbox messages are yours only (`inbox:read`, `inbox:write`); `GET` one does not mark it read, `PATCH` `{ "read": true }` does. STAN sends them with `send_inbox_message`; no REST route sends one.
