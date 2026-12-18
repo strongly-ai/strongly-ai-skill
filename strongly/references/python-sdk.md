@@ -156,6 +156,19 @@ emb = client.ai.inference.embedding(
     model="text-embedding-ada-002",
     input=["Hello world", "Machine learning"],
 )
+
+# Decision model: one-pass typed answers with probabilities, no text
+# (a modelType "decision" model; see references/ai-gateway.md "Decision models")
+dec = client.decisions.create(
+    model=decision_model_id,
+    state={"subject": "Cannot sign in", "body": "Our whole team is blocked."},
+    questions={
+        "team": {"type": "choice", "instructions": "Which team should handle this?",
+                 "criteria": {"billing": "Invoices", "access": "Sign-in and accounts"}},
+        "blocking": {"type": "noul", "instructions": "Is the customer unable to work?"},
+    },
+)
+print(dec.answers)   # a "refusal" answer means not answered, never "no"
 ```
 
 Related namespaces: `client.ai.models` (catalog of available models),

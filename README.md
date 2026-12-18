@@ -55,7 +55,7 @@ help getting work done on Strongly, whether you are:
 | Model Registry: register, version, deploy models | [`model-registry.md`](strongly/references/model-registry.md) |
 | Model evaluation: prediction records, actuals, Record inputs, the model card | [`model-evaluation.md`](strongly/references/model-evaluation.md) |
 | Drift: baselines, analyses, results, schedule | [`drift.md`](strongly/references/drift.md) |
-| AI Gateway: third-party and self-hosted models, keys, guardrails | [`ai-gateway.md`](strongly/references/ai-gateway.md) |
+| AI Gateway: third-party and self-hosted models, decision models, keys, guardrails | [`ai-gateway.md`](strongly/references/ai-gateway.md) |
 | Compute: workspaces, environments, clusters, volumes, code sessions | [`compute.md`](strongly/references/compute.md) |
 | Projects: project filesystem and Kanban board | [`projects.md`](strongly/references/projects.md) |
 | Governance: policies, gates, evidence, guardrails | [`governance.md`](strongly/references/governance.md) |

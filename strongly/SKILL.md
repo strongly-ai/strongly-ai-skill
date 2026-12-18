@@ -213,7 +213,7 @@ Read the matching reference before doing detailed work in that area:
 | **Model registry** (register/version/deploy models) | `references/model-registry.md` | `/mlops/models` |
 | **Model evaluation** for registry models (prediction records, Record inputs, actuals, the model card) | `references/model-evaluation.md` | `/mlops/models/:id/actuals`, `/mlops/models/:id/monitoring`, `/mlops/models/:id/predictions` |
 | **Drift** for registry models (baselines, analyses, results, schedule) | `references/drift.md` | `/mlops/drift`, `/mlops/models/:id/drift-analyses`, `/mlops/models/:id/baselines` |
-| **AI Gateway** (call 3rd-party & self-hosted models, keys, guardrails, analytics) | `references/ai-gateway.md` | `/ai-gateway/models`, `/ai-gateway/provider-keys`, `/ai-gateway/chat/completions`, `/ai-gateway/guardrails` |
+| **AI Gateway** (call 3rd-party & self-hosted models, decision models, keys, guardrails, analytics) | `references/ai-gateway.md` | `/ai-gateway/models`, `/ai-gateway/provider-keys`, `/ai-gateway/chat/completions`, `/ai-gateway/decisions`, `/ai-gateway/guardrails` |
 | **Compute** (workspaces, environments, clusters, node pools, volumes, code sessions) | `references/compute.md` | `/workspaces`, `/environments`, `/compute`, `/volumes`, `/code-sessions` |
 | **Projects** (project + filesystem + Kanban board) | `references/projects.md` | `/projects`, `/projects/:id/board` |
 | **Governance** (policies, gates, evidence, guardrails) | `references/governance.md` | `/governance`, `/ai-gateway/guardrails` |

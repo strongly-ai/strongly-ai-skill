@@ -8,7 +8,7 @@ guardrails, semantic caching, and usage analytics (requests and tokens) on top.
 
 Read this when the task is: listing or registering models, storing/testing a
 provider API key, calling a model (chat, completions, embeddings, audio, image/
-video/music, moderation, rerank, tokenize), deploying and waking a self-hosted
+video/music, moderation, rerank, decisions, tokenize), deploying and waking a self-hosted
 model, or reading guardrail and analytics data.
 
 **Auth** follows `SKILL.md`. Outside Strongly send `-H "X-API-Key:
@@ -288,6 +288,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `GET /ai-gateway/generations/:id` · `DELETE /ai-gateway/generations/:id` | Poll / cancel a generation job | |
 | `POST /ai-gateway/moderations` | Content moderation | `model`, `input` |
 | `POST /ai-gateway/rerank` | Rerank documents by relevance | `model`, `query`, `documents` |
+| `POST /ai-gateway/decisions` | One-pass typed answers with probabilities, no text (a `modelType: decision` model; see "Decision models" below) | `model`, `state` (string, object or array), `questions` (`{key: {type, instructions, criteria}}`) |
 | `POST /ai-gateway/tokenize` | Token count + `max_model_len` | `model`, `prompt` |
 
 All inference routes need scope `ai-gateway:inference`. Video and music
@@ -303,6 +304,65 @@ replica finishes every call and stream it holds. A stream that ends without its
 whose detail opens `Response lost:` means the call reached the model and its
 answer was lost; the model may already have run it, so nothing sends it again
 (the gateway, a workflow node, an agent): do not resend it blindly; tell the user.
+
+### Decision models
+
+A **decision model** (`modelType: "decision"`, label "Decision") reads a `state`
+once and answers typed questions about it with probabilities. It writes no text.
+
+**Decision model or chat model?** Use a decision model for a frequent, bounded
+decision whose answer is one of a few known outcomes: routing (which team,
+queue, model or tool), triage (how urgent), gating (go ahead or not). It is far
+faster and cheaper than a chat call, so it can sit in front of every request.
+Use a chat model when the task needs text, an explanation, several reasoning
+steps or tools. The usual pattern: act on clear decision answers, hand
+low-probability answers and refusals to a chat model or a person.
+
+Models (list them with `GET /ai-gateway/models?modelType=decision`; never
+hardcode an id): TypeSafe `jev-latest` / `jev-1.13.0` (provider `typesafe`,
+65,536 context), Alibaba Cloud Model Studio `decision-model` (provider
+`alibaba`, Qwen, 268,288 context, max 16 questions; the model needs the user's
+workspace endpoint `https://<WorkspaceId>.<region>.maas.aliyuncs.com`, refused
+without it), and the self-hosted catalog model
+`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (one L40S-class GPU, `g6e.xlarge`,
+32,768 context). All accept `choice`, `noul`, `score`; options per question up to 255.
+
+| Question `type` | `criteria` | Answer fields |
+|---|---|---|
+| `choice` | object of >= 2 options `{"opt": "description"}` (required) | `choice` (most probable option), `probabilities` per option, `confidence` |
+| `noul` | `{"true": "...", "false": "..."}` (optional) | `noul` (probability it is true, 0-1); `probabilities`, `confidence` when the model gives them |
+| `score` | array of >= 2 levels, lowest first (required) | `score` (expected level, first level = 0), `probabilities` per level, `legend` when given, `confidence` |
+
+```bash
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gateway/decisions" \
+  -d '{"model":"'"$DECISION_ID"'","state":{"subject":"Cannot sign in","body":"Our whole team is blocked."},
+       "questions":{
+         "team":{"type":"choice","instructions":"Which team should handle this ticket?",
+                 "criteria":{"billing":"Invoices and payments","access":"Sign-in and accounts","product":"Features and bugs"}},
+         "blocking":{"type":"noul","instructions":"Is the customer unable to work?"},
+         "urgency":{"type":"score","instructions":"How urgent is it?","criteria":["Can wait a week","Within a day","Within the hour"]}}}' \
+  | jq '.answers'
+# -> {"team":{"type":"choice","choice":"access","probabilities":{...},"confidence":0.82},
+#     "blocking":{"type":"noul","noul":0.73,...}, "urgency":{"type":"score","score":1.4,"probabilities":[0.1,0.4,0.5],...}}
+```
+
+- The response is `{id, model, provider, answers, usage}` (not the `{data, meta}`
+  envelope); `usage` has `input_tokens`, `output_tokens: 0`, `total_tokens`.
+- `{"type": "refusal", "reason": "..."}` means **not answered**: never read it as
+  "no" or a low score; escalate it.
+- `confidence` is how sure the model is, **not** calibrated correctness. Pick
+  thresholds from the user's labelled examples, not from confidence alone.
+- `400` before the model is called when the model is not a decision model, or a
+  question's type, the question count or the option count is more than it
+  accepts; the detail lists `accepted_question_types`. Fix the request.
+- SDKs: Python `client.decisions.create(model=..., state=..., questions=...)`,
+  JS `await client.decisions.create({ model, state, questions })`.
+- Workflows: the **Decision** node (AI category) takes a decision model picked
+  from the workflow's available models, maps `state` from an upstream output,
+  holds the questions, and outputs `answers` by key; route on them with a
+  Conditional or Switch node. STAN's tool for the same call is `make_decision`.
+- Usage is metered like any gateway call (input tokens; a self-hosted model's
+  GPU time as usual); only figures are kept, never the state or answers.
 
 ---
 
@@ -432,5 +492,6 @@ own users' usage calls them signed in as its owner.
 - [ ] Provider key value is sent only on `POST /ai-gateway/provider-keys`; never in a URL or log; verify with `/test`.
 - [ ] Before relying on a self-hosted model, poll `GET /ai-gateway/models/:id/status` until `active`; on-demand models cold-start on the first call.
 - [ ] Same request shape for all inference; pass the model `_id` as `model`; add `stream:true` for SSE.
+- [ ] Bounded, frequent decisions (routing, triage, gating) go to a decision model (`POST /ai-gateway/decisions`); act on clear answers, escalate refusals and low-probability answers to a chat model or a person.
 - [ ] Guardrails: dry-run the rules with `POST /ai-gateway/models/:id/guardrails/test`, then save `enabled` + `rules` with `PUT /ai-gateway/models/:id/guardrails`.
 - [ ] Report the real status and the problem `detail` on failure; do not fabricate a completion.
