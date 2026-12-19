@@ -334,8 +334,10 @@ curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error" | jq -r '.data'
 # The whole build log as a file: a signed download link (5 minutes), fetched without credentials.
 curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url' | xargs curl -s -o build.log
 
-# Deploy the built image, then poll until the app is healthy.
-curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/deploy"
+# Deploy the built image, then poll until the app is healthy. The optional message is
+# kept on the version the deploy records (like a commit message, at most 1,000 characters).
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/deploy" \
+  -d '{"message": "fix the checkout total"}'
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/status" | jq -r '.data.rollout.status'    # until "complete" or "failed"
 ```
 
@@ -358,6 +360,9 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$AP
 curl -s -X PUT "${auth[@]}" -F "file=@bundle.zip;type=application/zip" "$BASE/apps/$APP_ID/source"
 # All three return 202 and build asynchronously: poll build-status to completed,
 # then deploy again. The running version keeps serving until that deploy.
+# An upload with -F deployWhenBuilt=true is deployed by the server when its build
+# completes; -F message=... (before the file) is that deploy's message. A message
+# without deployWhenBuilt is refused (400): give it to the deploy instead.
 ```
 
 A large bundle, or one sent over a connection that may drop, goes as a **resumable upload**
@@ -368,7 +373,7 @@ A large bundle, or one sent over a connection that may drop, goes as a **resumab
 `Content-Digest: sha-256=:<base64 of the part's SHA-256>:`; `400 digest-mismatch`: send it
 again; sending a part again replaces it), `GET …/:id/parts` (cursor-paged
 `{partNumber, sha256, size}`) to resume, then `POST …/:id/complete` `{description?,
-deployWhenBuilt?}`: 202 with the app, its build started once (completing again starts no
+deployWhenBuilt?, message?}` (`message` only with `deployWhenBuilt`): 202 with the app, its build started once (completing again starts no
 second build); `409 parts-incomplete` names `missingParts`. `POST …/:id/abort` drops it. Not
 completed in 7 days: `410 upload-expired`. Python:
 `client.apps.deploy_upload_resumable(app_id, "bundle.zip", deploy_when_built=True)`.
@@ -379,7 +384,8 @@ Volume files have the same shape: compute.md.
 Every rollout that runs something new (a new build, or changed settings) records a version:
 its image (`build.version`, `build.repositoryUri`), its settings (environment or size,
 instances, capacity, autoscaling, services, volumes, environment variable NAMES; values stay
-on the app), `deployedBy`/`deployedByName`, `deployedAt`; `isCurrent` marks the one running.
+on the app), `deployedBy`/`deployedByName`, `deployedAt`, `message` (the note its deploy or
+rollback was given, when one was); `isCurrent` marks the one running.
 Rolling back deploys a version's image and settings again as a NEW current version
 (`rolledBackFrom`), with no downtime; its settings are checked as an edit is, and what it
 changes is recorded in the app's activity. Confirm with the user before rolling back; the
@@ -393,8 +399,9 @@ to `rolledBackTo` (`rollout` `rollback`, `rolledBackFrom`), deployed by the plat
 
 ```bash
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/versions" \
-  | jq '.data[] | {_id, versionNumber, image: .build.version, isCurrent, deployedByName}'
-curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/versions/$VERSION_ID/deploy" | jq '.data.versionNumber'
+  | jq '.data[] | {_id, versionNumber, image: .build.version, isCurrent, deployedByName, message}'
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/versions/$VERSION_ID/deploy" \
+  -d '{"message": "v4 broke the checkout total"}' | jq '.data.versionNumber'
 ```
 
 Lifecycle: `GET /apps` · `GET /apps/stats` · `GET/PATCH /apps/:id` · `PUT /apps/:id/env` ·
@@ -408,6 +415,17 @@ drop reconnect with `Last-Event-ID: <last id>` and nothing is missed or repeated
 `access-ended` (stop), `credential-expired` (sign in again, reconnect) or `unavailable`
 (reconnect). `lines` (default 100; `0` only new), `since`, `container`. In Python:
 `for e in client.apps.follow_logs(app_id): print(e.message)` reconnects for you.
+
+Every log read and stream (apps, agents, runs) takes two filters the platform applies:
+`since`, an RFC 3339 time or a duration back from now (`10m`, `1h30m`, `2d`), and `q`, the
+lines holding a text in any case (plain text, not a pattern; at most 500 characters; a run's
+line matches in its message or metadata). With `q`, `lines` counts the matching lines. A
+stream applies `q` on every connection: send it again when reconnecting. A value it cannot
+read is `400`.
+
+```bash
+curl -s "${auth[@]}" "$BASE/apps/$APP_ID/logs?since=10m&q=error&lines=200" | jq -r '.data[].message'
+```
 
 An environment variable's name (create, `PATCH`, `PUT …/env`, a marketplace deploy) is letters,
 digits, `_`, `-` or `.`, not starting with a digit; any other (`QA=BAD`, `1ST`)

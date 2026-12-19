@@ -105,11 +105,11 @@ terminal), use the Strongly CLI:
 
 | Task | `strongly-local` MCP tool | Terminal command |
 |---|---|---|
-| Deploy a local folder as an app | `deploy_local_folder` | `strongly deploy [folder] [--app <app>]` |
+| Deploy a local folder as an app | `deploy_local_folder` | `strongly deploy [folder] [--app <app>] [-m "what changed"]` |
 | Copy text files into a workspace's project code | `push_to_workspace` | `strongly push <path> <workspace>` |
 | Copy a workspace's project code here | `pull_from_workspace` | `strongly pull <workspace> [dest]` |
 | Upload files of any type to a volume | `upload_to_volume` | `strongly upload <path> <volume>` |
-| Follow an app's logs | `follow_app_logs` | `strongly logs -f <app>` |
+| Follow an app's logs | `follow_app_logs` | `strongly logs -f <app> [--since 10m] [--grep error]` |
 | Open a terminal in a workspace | `open_workspace_terminal` | `strongly terminal <workspace>` |
 
 - Use the `strongly-local` server's tools when they are listed; otherwise run
