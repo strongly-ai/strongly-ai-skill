@@ -11,7 +11,8 @@ Read this when the task is: reading or updating the signed-in user's own
 profile, deleting your own account, seeing who is in your organization, inviting
 or removing teammates, checking the organization's credit balance and credit
 transactions, working with your notifications and registering a mobile push
-device, or reading and managing your Inbox messages.
+device, or reading and managing your Inbox messages and how they are forwarded to your
+email.
 
 **Auth** follows the two-context rule in `SKILL.md`: outside Strongly you send
 `X-API-Key` to `$HOST/api/v1`; inside Strongly the platform injects the bearer
@@ -278,12 +279,15 @@ notifications (the bell, `/notifications`), which carry platform events.
 
 Messages belong to the signed-in user: another user's message answers `404
 not-found`, the same as one that does not exist. A message has `_id`, `from`
-(`{ kind: "stan", id, name }`), `kind` (`update`, `approval`, `question`,
+(`{ kind, id, name }`: `kind` `stan`, `agent`, `workflow` or `governance`), `kind` (`update`, `approval`, `question`,
 `credentials`), `priority` (`normal`, `high`,
 `urgent`), `subject` (one line), `body` (Markdown), `chat` (`{ stanSessionId }`,
 the STAN session it came from, when it has one; open it at
-`/home?stanSession=<id>`), `read`, `starred`, `archived` (booleans), `readAt` and
-`archivedAt` (while set), and `createdAt`.
+`/home?stanSession=<id>`; an agent's message has `{ agentId, threadId }`), `read`,
+`starred`, `archived` (booleans), `readAt` and `archivedAt` (while set), `createdAt`, and
+`deliveries.email` (`{ state, sentAt?, to? }`, `to` masked) when the user forwards their
+inbox by email (section 5.1). An agent's question (`kind: "question"` with no `source`) is
+answered in the conversation it came from, not here.
 
 An ask (`approval`, `question`, `credentials`: a STAN run paused in a session while
 the user was away) also has `source` (`{ type: "stan_run", sessionId, runId }`),
@@ -332,6 +336,67 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -H "Idempotency
   "$BASE/me/inbox-messages/$MSG_ID/respond" | jq '.data | {state, decision}'
 ```
 
+### 5.1 Email forwarding
+
+A user can have their Agent Inbox emailed to an address they verify (Profile > Agent Inbox
+in the UI, `/profile?tab=inbox`; the inbox page's **Email forwarding** button opens it). It
+works only when an administrator has set the platform's agent-mail sender (Admin > Agent
+messaging); otherwise `available` is `false` with `unavailableReason`, the settings are
+kept, and nothing is sent. Each email comes from the sender by name (the agent, STAN, the
+workflow, the governance solution), one email chain per conversation, with **Review**,
+**Continue in chat** (Open run / Open review for workflow and governance messages) and
+**New conversation** links that need the user signed in, and a one-click **Unsubscribe**.
+**Replies to a forwarded email are not read yet**: answer in the inbox or with Continue in
+chat.
+
+- **Modes** (`email.mode`), from most to least: `all` (every message);
+  `approvals-and-questions` (every approval, question, credential request, workflow request
+  and governance review, every agent question, and urgent updates; the default when an
+  address is first verified); `urgent-only` (messages with `priority: urgent`, of any
+  kind); `off`.
+- **Daily digest** (`digest: true`, only with mode `all`): updates that are not urgent wait
+  for one email a day at `digestTime` (`HH:MM`, default `08:00`), listing those still unread
+  and not archived, and how many asks still wait.
+- **Quiet hours** (`quietHours: { start, end }`, `HH:MM`, may cross midnight): no email but
+  urgent ones leaves inside them; held emails are decided again when they end (one
+  answered or read meanwhile is not sent).
+- `timeZone` (IANA, such as `Europe/London`) is the zone of `digestTime` and `quietHours`,
+  required while either is on.
+- **Unsubscribe** in an email lowers the mode so emails like it stop (an update ->
+  `approvals-and-questions`, an ask -> `urgent-only`, an urgent email -> `off`), recorded as
+  `lastChange { at, by: "unsubscribe", from, to }`.
+- A message answered or settled before its email leaves is never emailed. The last email
+  the mail server refused is `lastFailedEmail { messageId, subject, at, error }`; the
+  message stays in the inbox either way.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/me/inbox-forwarding` | `{ available, unavailableReason?, email: { address?, verified, mode, digest, digestTime, quietHours?, timeZone?, lastChange?, lastFailedEmail? } }`. STAN tool `get_inbox_forwarding` | `inbox:read` |
+| PATCH | `/me/inbox-forwarding` | JSON Merge Patch of `{ email: { mode, digest, digestTime, quietHours, timeZone, address } }`: a member left out stays; `quietHours: null` removes them; `address: null` stops forwarding and forgets the address (any other `address` is `400`: an address is set only by its code). `digest: true` with a mode other than `all` is `400`. Answers the forwarding. STAN tool `update_inbox_forwarding` | `inbox:write` |
+| POST | `/me/inbox-forwarding/email-verifications` | `{ address }`: emails a code (and a Confirm link) to it from the agent-mail sender; the current address stays in force until the new one is confirmed. `201 { _id, address (masked), expiresAt }`; the code works 10 minutes and 5 tries. `409 agent-mail-not-configured` with no sender; `429` with `Retry-After` within a minute of the last code. STAN tool `send_inbox_forwarding_verification` | `credentials:write` |
+| POST | `/me/inbox-forwarding/email-verifications/:id/complete` | `{ code, timeZone? }`: confirms the address; the first one starts at `approvals-and-questions`, no digest, no quiet hours. Only the newest verification (`404` otherwise). Every address change is noticed in the user's notifications and at their account email. Answers the forwarding. STAN tool `complete_inbox_forwarding_verification` | `credentials:write` |
+
+The address routes need `credentials:write`, not `inbox:write`: where the user's agents'
+mail goes is account security, so an `inbox:write` key cannot redirect it. Ask the user for
+the code they received; never guess or reuse one.
+
+```bash
+# Is forwarding available, and how is it set?
+curl -s "${auth[@]}" "$BASE/me/inbox-forwarding" | jq '.data'
+
+# Verify an address: send the code, then confirm it with the code the user received
+VER=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"address":"jane@example.com"}' "$BASE/me/inbox-forwarding/email-verifications" | jq -r '.data._id')
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"code":"123456","timeZone":"Europe/London"}' \
+  "$BASE/me/inbox-forwarding/email-verifications/$VER/complete" | jq '.data.email'
+
+# Everything, with a daily digest at 08:00 and quiet hours overnight
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"email":{"mode":"all","digest":true,"digestTime":"08:00","quietHours":{"start":"22:00","end":"07:00"},"timeZone":"Europe/London"}}' \
+  "$BASE/me/inbox-forwarding" | jq '.data.email'
+```
+
 ---
 
 ## Checklist
@@ -343,4 +408,5 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -H "Idempotency
 - [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
 - [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.
 - [ ] Inbox messages are yours only (`inbox:read`, `inbox:write`); `GET` one does not mark it read, `PATCH` `{ "read": true }` does. STAN sends them with `send_inbox_message`; no REST route sends one.
+- [ ] Email forwarding (`/me/inbox-forwarding`): settings with `inbox:read` / `inbox:write`, the address only by a code (`credentials:write`); check `available` first. Replies to forwarded emails are not read yet.
 - [ ] GitHub connection (`/me/github-connection`) needs `credentials:read` / `credentials:write`; `PUT { token }` is checked with GitHub first and the token is never answered. STAN reads GitHub only through its `*_github_*` tools, read-only.

@@ -314,7 +314,7 @@ Read the matching reference before doing detailed work in that area:
 | **Imprints** (installable skill + memory bundles) | `references/imprints.md` | `/library/imprints` |
 | **A/B testing** (compare registry models on live traffic + experiments) | `references/ab-testing.md` | `/mlops/ab-tests` |
 | **Avatars** (talking avatars: 3D, portrait, real-time lip-sync) | `references/avatars.md` | `/avatars` |
-| **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user, the GitHub token STAN reads repositories with) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/github-connection` |
+| **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user and their email forwarding, the GitHub token STAN reads repositories with) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/inbox-forwarding`, `/me/github-connection` |
 | Doing any of the above **in Python** (e.g. inside a workspace or a training script) | `references/python-sdk.md` | the `strongly` package (`pip install strongly-ai`) |
 
 Prefixes are a hint, not the contract: the reference for each area lists the exact
