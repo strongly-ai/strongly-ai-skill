@@ -390,7 +390,15 @@ for event in client.agents.chat("wf_abc123", "thread_123", "Find last week's mee
 
 With `interactive=True` the run pauses before a tool that declares it deletes or sends
 (`thread.run.confirmation_required`); answer with `client.agents.approve_run(agent_id, run_id,
-tool_call_id)` or `client.agents.cancel_run(agent_id, run_id)`. Without it the run never waits.
+tool_call_id)`, `client.agents.reject_run(agent_id, run_id, tool_call_id)` (the call is not run,
+the agent is told its person declined, and the conversation goes on) or
+`client.agents.cancel_run(agent_id, run_id)`. Approve and reject answer an `AgentRunOutcome`
+(`approved` `True` or `False`); on a run that ended its turn on the held call
+(`awaiting_confirmation`: its person left the chat, and the call waits in their Agent Inbox)
+they resume the conversation in a new run, `resumed_run_id`. `ConflictError` when the run is not
+waiting on that call. Without it the run never waits.
+`client.agents.update_config(agent_id, inbox_messages=True)` lets the agent send its person
+Agent Inbox messages (updates or questions); off by default.
 
 Read what a run did after the fact, with no need to capture its stream (the same methods,
 awaited, on the async client's `client.agents`):

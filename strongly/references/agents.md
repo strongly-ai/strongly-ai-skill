@@ -275,7 +275,10 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 ```
 
 `PATCH /agents/:id/config` accepts `personality`, `operatingPromptId`, `stanAware`
-(boolean, `false` by default; `GET` returns it), `contextPolicy`,
+(boolean, `false` by default; `GET` returns it), `inboxMessages` (boolean, `false` by
+default; `GET` returns it; the Settings page's Personality > "Send me inbox messages": the
+agent may send its person Agent Inbox messages, updates or questions, which they answer in
+the chat the message opens), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
@@ -549,9 +552,19 @@ to another agent is a send; a workflow tool declares what its nodes declare) the
 with `data: {"event":"thread.run.confirmation_required","data":{"run_id","tool_call_id",
 "tool","arguments","kind"}}` and the stream stays open (a `:` comment every 15 s).
 Answer with `POST /agents/:agentId/runs/:id/approve {"toolCallId"}` (the call
-runs; `thread.run.confirmed`) or `POST /agents/:agentId/runs/:id/cancel` (the run
-ends cancelled; the call never ran). Without `interactive` (scripts, STAN, apps
-that only read the stream) the run never waits: it follows the agent's rules.
+runs; `thread.run.confirmed`; STAN tool `approve_agent_run`), `POST
+/agents/:agentId/runs/:id/reject {"toolCallId"}` (the call is not run, the agent is
+told its person declined, and the conversation goes on; STAN tool `reject_agent_run`)
+or `POST /agents/:agentId/runs/:id/cancel` (the run ends cancelled; the call never
+ran). Approve and reject (scope `agents:write`) answer `{ runId, toolCallId,
+approved }` (`true` or `false`). When the person leaves the chat, the run ends its
+turn on the held call (run status `awaiting_confirmation`) and the call also waits in
+their Agent Inbox (account.md section 5); approving or declining it then resumes the
+conversation in a new run, and the answer adds `resumedRunId`, the run that goes on.
+Answering in the chat, or sending a new message there, settles the inbox item. `409`
+when the run is not waiting on that call, or it was already approved or declined.
+Without `interactive` (scripts, STAN, apps that only read the stream) the run never
+waits: it follows the agent's rules.
 
 The stream is SSE `data:` lines terminated by `data: [DONE]`. A runtime failure
 arrives as an event `data: {"event":"error","data":{"error":"...","code":"...",
@@ -1207,7 +1220,8 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:agentId/threads/:id/runs` | Send a message, or run on one already on the thread (`messageId`) (SSE stream; one run of a thread at a time, a later one gets `thread.run.queued` and waits) |
 | GET | `/agents/:agentId/threads/:id/runs` | A thread's runs, newest first (paged): status, usage, tool calls in order |
 | GET | `/agents/:agentId/runs/:id` | One run: status, usage, each tool call's arguments, status, duration and result size |
-| POST | `/agents/:agentId/runs/:id/approve` | Confirm the delete or send an interactive run waits on (`toolCallId`) |
+| POST | `/agents/:agentId/runs/:id/approve` | Confirm the delete or send an interactive run waits on (`toolCallId`); a run held in `awaiting_confirmation` resumes in a new run (`resumedRunId`) |
+| POST | `/agents/:agentId/runs/:id/reject` | Decline it (`toolCallId`): the call is not run, the agent is told, the conversation goes on (`resumedRunId` as for approve) |
 | POST | `/agents/:agentId/runs/:id/cancel` | Stop a run (a waiting delete or send never runs) |
 | GET | `/agents/:id/analytics` | Usage analytics (`days`) |
 | GET | `/agents/:id/time-series` | Its AI Gateway calls and tokens over time (`window`) |

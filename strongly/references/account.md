@@ -267,7 +267,13 @@ curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/
 The Agent Inbox (`/inbox` in the UI, opened from the mail icon in the header, left of
 the notifications bell) holds the messages agents send the user while they are away: results,
 reports, alerts, and the asks STAN waits on them for (an approval, a question, a
-credential). Today STAN is the only sender. It is separate from
+credential). STAN sends them, and so does an agent whose `inboxMessages` setting is on
+(Personality > "Send me inbox messages", off by default; agents.md): its updates and
+questions, which the user answers in the chat via Open in chat. An agent's delete or send
+that waits for its person's OK while they are away from the chat also waits here: Approve
+runs it (`POST /agents/:agentId/runs/:id/approve`), Decline tells the agent no (`POST
+/agents/:agentId/runs/:id/reject`), and the conversation goes on in a new run; answering in
+the chat, or sending a new message there, settles it. It is separate from
 notifications (the bell, `/notifications`), which carry platform events.
 
 Messages belong to the signed-in user: another user's message answers `404
