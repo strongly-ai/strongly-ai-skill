@@ -230,16 +230,30 @@ curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/
 
 The Agent Inbox (`/inbox` in the UI, opened from the mail icon in the header, left of
 the notifications bell) holds the messages agents send the user while they are away: results,
-reports, alerts. Today STAN is the only sender. It is separate from
+reports, alerts, and the asks STAN waits on them for (an approval, a question, a
+credential). Today STAN is the only sender. It is separate from
 notifications (the bell, `/notifications`), which carry platform events.
 
 Messages belong to the signed-in user: another user's message answers `404
 not-found`, the same as one that does not exist. A message has `_id`, `from`
-(`{ kind: "stan", id, name }`), `kind` (`update`), `priority` (`normal`, `high`,
+(`{ kind: "stan", id, name }`), `kind` (`update`, `approval`, `question`,
+`credentials`), `priority` (`normal`, `high`,
 `urgent`), `subject` (one line), `body` (Markdown), `chat` (`{ stanSessionId }`,
 the STAN session it came from, when it has one; open it at
 `/home?stanSession=<id>`), `read`, `starred`, `archived` (booleans), `readAt` and
 `archivedAt` (while set), and `createdAt`.
+
+An ask (`approval`, `question`, `credentials`: a STAN run paused in a session while
+the user was away) also has `source` (`{ type: "stan_run", sessionId, runId }`),
+`ask` (`{ question, actionSummary?, credential?: { kind, label, fields: [{ key,
+label }] }, argsHash }`; never a credential value), `allowedActions` (approval:
+`approve`, `reject`, `reply`; question: `reply`; credentials: none) and `state`:
+
+| `state` | UI badge | Meaning |
+|---|---|---|
+| `pending` | Needs you | STAN waits on the answer |
+| `answered` | Answered | Answered in the inbox; `decision` is `{ action, by, at, channel: "inbox", text?, runId }` (`runId`: the STAN run the answer started) |
+| `superseded` | Settled | Settled elsewhere; `superseded` is `{ at, reason }`, `reason` `answered-in-chat` (answered in the chat or the credential given in its form), `conversation-deleted` or `run-ended` |
 
 | Method | Path | Purpose | Scope |
 |---|---|---|---|
@@ -248,6 +262,7 @@ the STAN session it came from, when it has one; open it at
 | GET | `/me/inbox-messages/:id` | One message; reading it does not mark it read. STAN tool `get_inbox_message` | `inbox:read` |
 | PATCH | `/me/inbox-messages/:id` | JSON Merge Patch of `read`, `starred`, `archived` (booleans; a field left out stays; `null` or any other field is `400`); answers the message as stored. STAN tool `update_inbox_message` | `inbox:write` |
 | POST | `/me/inbox-messages/mark-all-read` | Mark every unread message read, archived ones too; answers `{ count }`. STAN tool `mark_all_inbox_messages_read` | `inbox:write` |
+| POST | `/me/inbox-messages/:id/respond` | Answer a `pending` ask: `{ action, argsHash, text? }`. `action` is one of its `allowedActions`: `approve` (STAN runs the action; no `text`), `reject` (it does not; optional `text` is the reason STAN reads) or `reply` (`text` required: a question's answer, or for an approval a message instead of deciding, the action not run). `argsHash` is the message's `ask.argsHash`. The answer is the session's next message, as if typed in the chat. Takes an `Idempotency-Key` header (a retry with the same key and body gets the first answer). Answers the message `answered` with its `decision`. `400` malformed, an action not allowed, or a `credentials` message (entered only in the chat's secure form); `404` not yours; `409 invalid-state` already answered or superseded, `argsHash` mismatch, or the run no longer waits (then `superseded`, `run-ended`). STAN tool `respond_to_inbox_message` | `inbox:write` |
 
 STAN sends a message with its tool `send_inbox_message` (`subject` one plain
 line, `body` Markdown and complete on its own, optional `priority` `normal`
@@ -267,6 +282,12 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 
 # Mark all read
 curl -s -X POST "${auth[@]}" "$BASE/me/inbox-messages/mark-all-read" | jq '.data.count'
+
+# Approve a pending approval, bound to the ask that was shown
+HASH=$(curl -s "${auth[@]}" "$BASE/me/inbox-messages/$MSG_ID" | jq -r '.data.ask.argsHash')
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
+  -d "{\"action\":\"approve\",\"argsHash\":\"$HASH\"}" \
+  "$BASE/me/inbox-messages/$MSG_ID/respond" | jq '.data | {state, decision}'
 ```
 
 ---
