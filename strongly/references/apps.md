@@ -360,6 +360,20 @@ curl -s -X PUT "${auth[@]}" -F "file=@bundle.zip;type=application/zip" "$BASE/ap
 # then deploy again. The running version keeps serving until that deploy.
 ```
 
+A large bundle, or one sent over a connection that may drop, goes as a **resumable upload**
+(`apps:deploy`): `POST /apps/:id/source-uploads` `{size}` (201: `_id`, `partBytes`,
+`expiresAt`), then each part `PUT /apps/:appId/source-uploads/:uploadId/parts/:partNumber`
+(1 to 10000; every part but the last exactly `partBytes` long; body the part's bytes with
+`Content-Type: application/octet-stream`, `Content-Length` and
+`Content-Digest: sha-256=:<base64 of the part's SHA-256>:`; `400 digest-mismatch`: send it
+again; sending a part again replaces it), `GET …/:id/parts` (cursor-paged
+`{partNumber, sha256, size}`) to resume, then `POST …/:id/complete` `{description?,
+deployWhenBuilt?}`: 202 with the app, its build started once (completing again starts no
+second build); `409 parts-incomplete` names `missingParts`. `POST …/:id/abort` drops it. Not
+completed in 7 days: `410 upload-expired`. Python:
+`client.apps.deploy_upload_resumable(app_id, "bundle.zip", deploy_when_built=True)`.
+Volume files have the same shape: compute.md.
+
 ### Version history and rollback
 
 Every rollout that runs something new (a new build, or changed settings) records a version:

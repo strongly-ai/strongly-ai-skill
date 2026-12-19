@@ -338,6 +338,11 @@ status = client.apps.status(app.id)          # poll until status.rollout.status 
 logs = client.apps.logs(app.id, lines=100)
 for event in client.apps.follow_logs(app.id, lines=0):   # live; reconnects itself (also agents, executions)
     print(event.pod, event.message)
+# A large bundle or file over a connection that may drop: resumable, each part checked by
+# SHA-256 and retried; pass upload_id (from on_progress) to go on after a restart.
+client.apps.deploy_upload_resumable(app.id, "bundle.zip", deploy_when_built=True)
+client.volumes.upload_file_resumable(vol_id, "big.parquet", "datasets/big.parquet",
+                                     on_progress=lambda p: print(p.bytes_sent, p.total_bytes))
 
 # Addons (managed Postgres/Redis/Mongo/...)
 addon = client.addons.create(label="my-postgres", type="postgresql",
