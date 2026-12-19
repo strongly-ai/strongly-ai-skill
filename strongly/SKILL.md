@@ -58,8 +58,8 @@ anything else, and use the first that applies.
 You are in an AI client (Claude Code, Claude, Codex, ChatGPT, Cursor, VS Code,
 Gemini CLI, Windsurf, …) where the Strongly MCP server is connected: you have
 tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
-`call_tool` and `ask_stan` from a server named `strongly` (or `strongly-<host>`
-for a second install).
+`call_read_tool`, `call_tool` and `ask_stan` from a server named `strongly` (or
+`strongly-<host>` for a second install).
 
 - **Use the tools, not the REST API.** The user signed in to their Strongly
   install when they connected the server (OAuth), and every tool runs as them,
@@ -67,8 +67,11 @@ for a second install).
   back to `curl` with a key.
 - **The listed tools are the common ones.** For anything else, call
   `search_tools` with what you want to do ("start a workspace", "roll back an
-  app", "read a workflow run's logs"), then `call_tool` with the tool's name and
-  arguments. Do not tell the user something cannot be done before searching.
+  app", "read a workflow run's logs"). Each result names its `callWith`: read
+  the tool's arguments with `describe_tool`, then call it through that
+  dispatcher: `call_read_tool` for a tool that only reads, `call_tool` for one
+  that changes something (each refuses the other's tools). Do not tell the user
+  something cannot be done before searching.
 - **The references still apply.** A tool takes the same fields and returns the
   same `data` as the REST route it wraps, so read `references/<feature>.md` for
   what a field means, which values it takes and what to poll. Paths and headers

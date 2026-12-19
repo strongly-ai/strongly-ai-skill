@@ -663,7 +663,7 @@ curl -s "${auth[@]}" "$BASE/workflows/alerts?workflowId=$WID" | jq '.data'   # e
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/workflows/events` | Emit an event; starts the deployed workflows you may use whose Event trigger listens for it |
-| GET · POST | `/workflows/alert-rules` | List (`workflowId`) / create alert rules: `condition` = execution_failed, execution_timeout, execution_completed, duration_exceeded (`conditionConfig.durationThresholdMs`), node_failed (`nodeTypes`), consecutive_failures (`failureCount`), dlq_threshold (`dlqCountThreshold`); `channels` = in_app, email (`emailAddresses`), slack (`slackWebhookUrl`), webhook (`webhookUrl`); `throttle` `{enabled, intervalMinutes}` |
+| GET · POST | `/workflows/alert-rules` | List (`workflowId`) / create alert rules: `condition` = execution_failed, execution_timeout, execution_completed, duration_exceeded (`conditionConfig.durationThresholdMs`), node_failed (`nodeTypes`), consecutive_failures (`failureCount`), dlq_threshold (`dlqCountThreshold`); `channels` = in_app, email (`emailAddresses`), slack (`slackWebhookUrl`), webhook (`webhookUrl`, `webhookHeaders`); `throttle` `{enabled, intervalMinutes}`. The Slack and webhook URLs and header values are write-only: a read shows them masked, and an update that sends the mask or leaves them out keeps the stored values |
 | GET · PATCH · DELETE | `/workflows/alert-rules/:id` | Read / update (`isEnabled: false` pauses) / delete a rule |
 | GET | `/workflows/alerts` | Alerts sent (`workflowId`, `ruleId`, `limit` <= 200) with each channel's outcome |
 
