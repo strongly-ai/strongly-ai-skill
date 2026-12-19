@@ -1,13 +1,15 @@
 ---
 name: strongly
 description: >-
-  Help the user build on and operate the Strongly.AI platform through its REST
-  API, deploying apps (behind the Strongly proxy, with JWT identity and
-  artifacts), provisioning addons and data sources, running agents and
-  workflows, and using MLOps, the model registry, and the AI Gateway. Use this
-  whenever the user mentions Strongly, strongly.ai, a Strongly app/agent/
-  workflow/addon/datasource/model, STRONGLY_SERVICES, the Strongly proxy, or an
-  X-API-Key / X-Strongly-* header, and whenever you write or edit a
+  Help the user build on and operate the Strongly.AI platform, through the
+  Strongly MCP server's tools when it is connected, the Strongly CLI for files
+  on this computer, or the REST API: deploying apps (behind the Strongly proxy,
+  with JWT identity and artifacts), provisioning addons and data sources,
+  running agents and workflows, asking STAN, and using MLOps, the model
+  registry, and the AI Gateway. Use this whenever the user mentions Strongly,
+  strongly.ai, STAN, a Strongly project/workspace/app/agent/workflow/addon/
+  datasource/model, STRONGLY_SERVICES, the Strongly proxy, the strongly CLI, or
+  an X-API-Key / X-Strongly-* header, and whenever you write or edit a
   strongly.manifest.yaml or build an app meant to run on Strongly, even before
   it is deployed.
 ---
@@ -16,7 +18,9 @@ description: >-
 
 Strongly is a platform for deploying apps, data, models, agents, and workflows on
 managed compute. Everything a user can do in the UI is also reachable through
-one REST API at `/api/v1`. Your job is to help the user drive that API correctly.
+one REST API at `/api/v1`, and the same operations are tools on the Strongly MCP
+server. Your job is to help the user drive Strongly correctly, through the right
+one of those (see "How you reach Strongly" below).
 
 This file is the map. Deep, per-feature detail lives in `references/<feature>.md`
 and should be read **on demand**, load a reference only when the task is about
@@ -35,16 +39,78 @@ that feature.
    spin-ups, and workflow runs return immediately and finish later. After a
    `deploy`/`start`/`run`, poll the matching `status` endpoint until it reports
    ready/running/complete before you claim success or use the resource.
-4. **Never handle the user's secrets for them.** The user creates their own API
-   key; you use it, you never mint or ask them to paste a password. Treat the
-   API key as sensitive, never put it in a URL or log it.
+4. **Never handle the user's secrets for them.** Connected through the Strongly
+   MCP server or the Strongly CLI, the user is already signed in: never ask for
+   an API key, a host or a password. Calling the REST API from outside Strongly,
+   the user creates their own API key; you use it, you never mint one or ask
+   them to paste a password. Treat the API key as sensitive, never put it in a
+   URL or log it.
 5. **No fabricated success.** If a call errors or a build fails, report the
    status and the error honestly. Do not paper over a failure.
 
-## Authentication: first decide WHERE you are running
+## How you reach Strongly: decide this first
 
-Auth works two different ways depending on your execution context. Figure out
-which one you're in **before** doing anything else.
+There are four ways to reach Strongly. Check them in this order **before** doing
+anything else, and use the first that applies.
+
+### 1. The Strongly MCP server is connected: use its tools
+
+You are in an AI client (Claude Code, Claude, Codex, ChatGPT, Cursor, VS Code,
+Gemini CLI, Windsurf, …) where the Strongly MCP server is connected: you have
+tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
+`call_tool` and `ask_stan` from a server named `strongly` (or `strongly-<host>`
+for a second install).
+
+- **Use the tools, not the REST API.** The user signed in to their Strongly
+  install when they connected the server (OAuth), and every tool runs as them,
+  with their permissions. Never ask for an API key or a host, and never fall
+  back to `curl` with a key.
+- **The listed tools are the common ones.** For anything else, call
+  `search_tools` with what you want to do ("start a workspace", "roll back an
+  app", "read a workflow run's logs"), then `call_tool` with the tool's name and
+  arguments. Do not tell the user something cannot be done before searching.
+- **The references still apply.** A tool takes the same fields and returns the
+  same `data` as the REST route it wraps, so read `references/<feature>.md` for
+  what a field means, which values it takes and what to poll. Paths and headers
+  in the references are for the REST API only.
+- **Hand multi-step builds to STAN when the user asks for STAN.** `ask_stan`
+  starts or continues a STAN session (a new one needs a chat `modelId` from
+  `list_ai_models`) and returns STAN's answer with the session's link in the
+  dashboard; give the user that link.
+- **A refused tool says why.** A missing scope means the user approved less at
+  sign-in; tell them to reconnect the server and approve the access the task
+  needs, never to create an API key instead.
+
+### 2. Files on this computer: the Strongly CLI
+
+The MCP server runs on the Strongly install and cannot read this computer's
+files. For work on local files (deploy a folder, copy code to or from a
+workspace, upload local data to a volume, follow logs live, open a workspace
+terminal), use the Strongly CLI:
+
+| Task | `strongly-local` MCP tool | Terminal command |
+|---|---|---|
+| Deploy a local folder as an app | `deploy_local_folder` | `strongly deploy [folder] [--app <app>]` |
+| Copy text files into a workspace's project code | `push_to_workspace` | `strongly push <path> <workspace>` |
+| Copy a workspace's project code here | `pull_from_workspace` | `strongly pull <workspace> [dest]` |
+| Upload files of any type to a volume | `upload_to_volume` | `strongly upload <path> <volume>` |
+| Follow an app's logs | `follow_app_logs` | `strongly logs -f <app>` |
+| Open a terminal in a workspace | `open_workspace_terminal` | `strongly terminal <workspace>` |
+
+- Use the `strongly-local` server's tools when they are listed; otherwise run
+  the terminal command (ask before running anything that changes the user's
+  resources).
+- A new app needs a size: an `environmentId`, or `cpu` and `memory`. Ask the
+  user; never pick one silently.
+- If neither the tools nor the `strongly` command exist, tell the user to
+  install the CLI (`brew install strongly-ai/tap/strongly`, or
+  `curl -fsSL https://strongly.ai/install.sh | sh`) and run
+  `strongly setup <client>` (`claude`, `codex`, `cursor`, `vscode`, `windsurf`
+  or `antigravity`; add `--server <their Strongly address>` for a company's own
+  install). It signs them in through the browser and adds the local tools. Do
+  not zip and upload the folder through the REST API with an API key instead.
+
+### 3. Inside Strongly
 
 **Inside Strongly**, you are running in a Strongly **workspace** (e.g. Claude
 Code or Codex in a Strongly workspace) or inside a deployed **app**. Tell by the
@@ -67,8 +133,15 @@ environment: `STRONGLY_API_URL` and/or `STRONGLY_SERVICES` are set.
 curl -s "$STRONGLY_API_URL/api/v1/apps"
 ```
 
-**Outside Strongly**, you are running anywhere else (Claude Code on a laptop, a
-CI job, any external client). None of the `STRONGLY_*` env vars are set.
+### 4. Outside Strongly, without the MCP server: the REST API
+
+**Outside Strongly**, without the MCP server (a program or script that calls
+Strongly, a CI job, an AI client where the server is not connected), none of
+the `STRONGLY_*` env vars are set.
+- In an AI client, offer to connect the Strongly MCP server first:
+  `strongly setup <client>`, or the client's own way to add `<HOST>/mcp` as a
+  remote MCP server (the user signs in through the browser). Use an API key
+  only when the user prefers it, or for a program that runs on its own.
 - You must supply the **host**: `<HOST>/api/v1`, where `<HOST>` is the user's
   Strongly deployment (e.g. `https://app.strongly.ai`, or their self-hosted host).
   Ask the user for it; never hardcode a public one.
@@ -82,8 +155,8 @@ CI job, any external client). None of the `STRONGLY_*` env vars are set.
 curl -s -H "X-API-Key: $STRONGLY_API_KEY" "$HOST/api/v1/apps"
 ```
 
-Either way the request shape (paths, bodies, envelope) is identical, only the
-base URL and auth differ. Below, `$BASE` means `$STRONGLY_API_URL/api/v1` inside
+Inside or outside, the REST request shape (paths, bodies, envelope) is
+identical, only the base URL and auth differ. Below, `$BASE` means `$STRONGLY_API_URL/api/v1` inside
 Strongly or `$HOST/api/v1` outside.
 
 **Scopes.** API keys carry scopes (`apps:write`, `apps:deploy`,

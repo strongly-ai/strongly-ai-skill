@@ -5,8 +5,8 @@
 **Teach Claude to use the [Strongly.AI](https://strongly.ai) platform.**
 
 A single [Agent Skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills)
-that gives Claude everything it needs to build on Strongly through the REST API:
-deploy apps behind the proxy, provision addons and data sources, run agents and
+that gives Claude everything it needs to build on Strongly through the Strongly
+MCP server, the Strongly CLI or the REST API: deploy apps behind the proxy, provision addons and data sources, run agents and
 workflows, and operate MLOps, the model registry, and the AI Gateway.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
@@ -21,9 +21,9 @@ workflows, and operate MLOps, the model registry, and the AI Gateway.
 
 Strongly is a platform for deploying apps, data, models, agents, and workflows on
 managed compute. Everything you can do in the Strongly UI is also reachable
-through one REST API at `/api/v1`.
+through one REST API at `/api/v1`, and as tools on the Strongly MCP server.
 
-This skill teaches Claude to drive that API correctly, the way an expert operator
+This skill teaches Claude to drive Strongly correctly, the way an expert operator
 would: real endpoints only, answers grounded in the resources you actually have,
 async operations polled to completion, and the proxy, identity, and manifest
 details that trip most people up handled right the first time.
@@ -84,20 +84,40 @@ strongly/
   examples/             runnable snippets
 ```
 
-## Authentication in two words: it depends where you run
+## How Claude reaches Strongly
 
-The skill teaches Claude to detect its context automatically:
+The skill teaches Claude to pick the right way in, in this order:
 
-- **Inside Strongly** (an app, or Claude Code / Codex / OpenCode in a Strongly workspace):
-  the platform URL is in the environment and a bearer token is injected for you.
-  Nothing to configure.
-- **Outside Strongly** (your laptop, CI, any external client): you provide your
-  Strongly host and a platform **API key** (`Settings -> API Keys`), sent as an
-  `X-API-Key` header.
+- **The Strongly MCP server** (connected in Claude Code, Claude, Codex, ChatGPT,
+  Cursor, VS Code, Gemini CLI, Windsurf, …): Claude uses the server's tools. You
+  signed in through the browser when you connected it, so there is no API key
+  to create or paste.
+- **The Strongly CLI**, for files on your computer: deploying a local folder,
+  copying code to and from a workspace, uploading data to a volume, following
+  logs.
+- **Inside Strongly** (an app, or Claude Code / Codex / OpenCode in a Strongly
+  workspace): the platform URL is in the environment and a bearer token is
+  injected for you. Nothing to configure.
+- **The REST API from outside Strongly** (your own programs, CI): you provide
+  your Strongly host and a platform **API key** (`Settings -> API Keys`), sent
+  as an `X-API-Key` header.
 
 ## Install
 
-**Claude Code**, copy or symlink the `strongly/` directory into your skills folder:
+The easiest way to get this skill is with the rest of Strongly's tools:
+
+- **Claude Code and Codex:** install the Strongly plugin from
+  [strongly-ai/strongly-ai-plugin](https://github.com/strongly-ai/strongly-ai-plugin).
+  It carries this skill and the MCP server.
+- **Any other client:** install the Strongly CLI and run
+  `strongly setup <client>`. It signs you in, adds the MCP servers and installs
+  this skill.
+
+Both ship this repository's `strongly/` directory as it is; this repository is
+the one source.
+
+To install the skill by itself in **Claude Code**, copy or symlink the
+`strongly/` directory into your skills folder:
 
 ```bash
 # per project
@@ -118,10 +138,13 @@ the moment your workspace starts. Nothing to do.
 
 ## Requirements
 
-- A Strongly account and the host URL of your deployment (for example
-  `https://app.strongly.ai`), when working from outside Strongly.
-- A platform API key, created under `Settings -> API Keys`. This skill never
-  creates keys for you and never handles your passwords.
+- A Strongly account.
+- Through the MCP server or the CLI: nothing else; you sign in through the
+  browser.
+- Through the REST API from outside Strongly: the host URL of your deployment
+  (for example `https://app.strongly.ai`) and a platform API key, created under
+  `Settings -> API Keys`. This skill never creates keys for you and never
+  handles your passwords.
 
 ## Contributing
 
