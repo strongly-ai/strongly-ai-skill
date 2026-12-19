@@ -65,7 +65,7 @@ help getting work done on Strongly, whether you are:
 | Imprints: installable skill + memory bundles | [`imprints.md`](strongly/references/imprints.md) |
 | A/B testing: compare registry models on live traffic | [`ab-testing.md`](strongly/references/ab-testing.md) |
 | Avatars: 3D, portrait, and real-time lip-sync avatars | [`avatars.md`](strongly/references/avatars.md) |
-| Account, org, notifications, and Inbox | [`account.md`](strongly/references/account.md) |
+| Account, org, notifications, Inbox, and GitHub connection | [`account.md`](strongly/references/account.md) |
 | Python SDK: the `strongly` package, the same API in Python | [`python-sdk.md`](strongly/references/python-sdk.md) |
 
 ## How it works

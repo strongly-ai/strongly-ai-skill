@@ -45,8 +45,9 @@ sees only themselves in `GET /users`.
 reaches only `GET /me`, `GET /me/app-cards`, `DELETE /me/app-sign-ins/:id` and
 `DELETE /me`; everything else answers `403` `app-user-restricted`.
 
-Your own API keys and app sign-ins need `credentials:read` (list) or
-`credentials:write` (create, rotate, revoke, delete, sign out). No bundle but
+Your own API keys, app sign-ins and GitHub connection need `credentials:read`
+(list, read) or `credentials:write` (create, rotate, revoke, delete, sign out,
+connect or disconnect GitHub). No bundle but
 `developer` includes them (`read-only` does not), so a key made for one job
 cannot list or change your other keys unless you name these scopes on it.
 
@@ -63,6 +64,9 @@ cannot list or change your other keys unless you name these scopes on it.
 | POST | `/me/api-keys/:id/rotate` | Rotate one: a new key with the same name, scopes and expiry; the old one is revoked | `credentials:write` |
 | GET | `/me/app-sign-ins` | The apps signed in as you: each install of the Strongly iPhone app and of a connected app (`_id` = the install, `clientId`, `appId`, `appName`, `deviceName`, `platform`, `signedInAt`, `lastUsedAt`, `expiresAt`); each install has its own credential, so signing in on one never signs out another; browsers are not listed (`limit`, `cursor`) | `credentials:read` |
 | DELETE | `/me/app-sign-ins/:id` | Sign one install out: its key and sessions stop working at once, nothing else; 404 for an install with nothing signed in | `credentials:write` |
+| GET | `/me/github-connection` | Your GitHub connection (the personal access token STAN reads your repositories with, read-only): `{ connected, login, scopes, connectedAt }`; only `{ connected: false }` when not connected; never the token. `scopes` is a classic token's OAuth scopes, empty for a fine-grained token. STAN tool `get_github_connection` | `credentials:read` |
+| PUT | `/me/github-connection` | Connect GitHub or replace the token kept: `{ token }`, checked with GitHub (`GET /user`) first; answers the view above. `400 validation-error` missing, not a token, or GitHub refused it (wrong, expired, revoked); `429` GitHub rate limited the check; `503 backend-unavailable` GitHub unreachable. Fine-grained token: read access to Contents and Metadata; classic: `repo` + `read:org`. Stored encrypted. No STAN tool: a token is never passed through a conversation | `credentials:write` |
+| DELETE | `/me/github-connection` | Disconnect GitHub: the token is removed (`204`); nothing on GitHub changes. STAN tool `disconnect_github` (only when the user asks) | `credentials:write` |
 | GET | `/users` | List users visible within your organization, each `_id`, `username`, `email`, `role` (`q`, `active`, `limit`, `cursor`, `sort`); an archived user is never listed, and `GET /users/:id` answers `404` for one | `users:read` |
 | GET | `/users/:id` | Another user in your organization: `_id`, `username`, `email`, `role` (visibility-filtered) | `users:read` |
 
@@ -77,6 +81,38 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 
 `DELETE /me` is irreversible and locks you out immediately; it only ever
 targets the caller (there is no id or body), so it can never delete anyone else.
+
+### GitHub: what STAN reads with your token
+
+A user connects GitHub in **Profile > Integrations > GitHub Access Token** (or with
+`PUT /me/github-connection` from their own program). STAN then reads their GitHub,
+read-only, with these STAN tools (not REST routes; each refuses with where to connect
+GitHub when it is not connected): `list_github_organizations`,
+`list_github_repositories` (`org?`; every page), `get_github_repository`,
+`get_github_repository_tree` (`ref?`; a folder's tree sha reads a truncated tree's
+missing part), `read_github_file` (`path`, `ref?`), `search_github_code` (`q` in
+GitHub code search syntax, `page?`, 100 a page), `list_github_workflows` and
+`list_github_releases` (`page?`). STAN never writes to GitHub.
+
+Its skill `compare-my-stack-with-strongly` answers "what do I get from Strongly that
+I don't have", "compare my stack with Strongly" or "where are the opportunities for
+Strongly": it checks `get_github_connection`, reads every repository (README,
+dependency manifests, CI, infrastructure, AI/ML usage; archived repositories and
+forks left out unless asked), builds the live Strongly inventory, and reports what
+Strongly adds, where the user already has an equivalent, and the opportunities
+ranked, each claim citing a repository and file path.
+
+```bash
+# Connect GitHub with a token held in an environment variable (never echo it)
+curl -s -X PUT "${auth[@]}" -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg t "$GITHUB_TOKEN" '{token: $t}')" "$BASE/me/github-connection" | jq '.data'
+
+# Is it connected, and as whom
+curl -s "${auth[@]}" "$BASE/me/github-connection" | jq '.data'
+
+# Disconnect
+curl -s -X DELETE "${auth[@]}" "$BASE/me/github-connection" -o /dev/null -w '%{http_code}\n'
+```
 
 ---
 
@@ -301,3 +337,4 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -H "Idempotency
 - [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
 - [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.
 - [ ] Inbox messages are yours only (`inbox:read`, `inbox:write`); `GET` one does not mark it read, `PATCH` `{ "read": true }` does. STAN sends them with `send_inbox_message`; no REST route sends one.
+- [ ] GitHub connection (`/me/github-connection`) needs `credentials:read` / `credentials:write`; `PUT { token }` is checked with GitHub first and the token is never answered. STAN reads GitHub only through its `*_github_*` tools, read-only.
