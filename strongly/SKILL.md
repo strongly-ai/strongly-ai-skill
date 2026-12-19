@@ -58,8 +58,8 @@ anything else, and use the first that applies.
 You are in an AI client (Claude Code, Claude, Codex, ChatGPT, Cursor, VS Code,
 Gemini CLI, Windsurf, …) where the Strongly MCP server is connected: you have
 tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
-`call_read_tool`, `call_tool` and `ask_stan` from a server named `strongly` (or
-`strongly-<host>` for a second install).
+`call_read_tool`, `call_tool`, `ask_stan` and `search_docs` from a server named
+`strongly` (or `strongly-<host>` for a second install).
 
 - **Use the tools, not the REST API.** The user signed in to their Strongly
   install when they connected the server (OAuth), and every tool runs as them,
@@ -80,9 +80,21 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   starts or continues a STAN session (a new one needs a chat `modelId` from
   `list_ai_models`) and returns STAN's answer with the session's link in the
   dashboard; give the user that link.
+- **How-to questions: `search_docs`.** For "how do I…" or "what does this
+  setting mean" about Strongly, call `search_docs` and answer from its passages
+  with their docs.strongly.ai links, rather than from memory.
 - **A refused tool says why.** A missing scope means the user approved less at
-  sign-in; tell them to reconnect the server and approve the access the task
-  needs, never to create an API key instead.
+  sign-in: most clients reopen the approval page for the one scope needed;
+  otherwise tell them to reconnect the server and approve the access the task
+  needs, never to create an API key instead. A tool "outside what this
+  connection is narrowed to" means the server was added with a narrower URL.
+- **Narrower connections.** Users who want fewer tools add a narrower URL
+  instead of `<HOST>/mcp`: `<HOST>/mcp/readonly` (reads only, no `call_tool` or
+  `ask_stan`), `<HOST>/mcp/x/<toolset>` (one area: `account`, `apps`, `data`,
+  `projects`, `agents`, `workflows`, `ai-gateway`, `mlops`, `library`,
+  `governance`, `finops`, `stan`; add `/readonly` for both), or `?project=<id>`
+  on any of them (only tools that work inside that project, with `projectId`
+  filled in).
 
 ### 2. Files on this computer: the Strongly CLI
 
@@ -103,13 +115,16 @@ terminal), use the Strongly CLI:
 - Use the `strongly-local` server's tools when they are listed; otherwise run
   the terminal command (ask before running anything that changes the user's
   resources).
+- A deploy, push, pull or upload still working after about 40 seconds answers
+  `"status": "running"` with a `jobId`: call `get_local_job` with it until it
+  ends (`cancel_local_job` stops it).
 - A new app needs a size: an `environmentId`, or `cpu` and `memory`. Ask the
   user; never pick one silently.
 - If neither the tools nor the `strongly` command exist, tell the user to
   install the CLI (`brew install strongly-ai/tap/strongly`, or
   `curl -fsSL https://strongly.ai/install.sh | sh`) and run
-  `strongly setup <client>` (`claude`, `codex`, `cursor`, `vscode`, `windsurf`
-  or `antigravity`; add `--server <their Strongly address>` for a company's own
+  `strongly setup <client>` (`claude`, `codex`, `cursor`, `vscode`, `windsurf`,
+  `antigravity` or `gemini`; add `--server <their Strongly address>` for a company's own
   install). It signs them in through the browser and adds the local tools. Do
   not zip and upload the folder through the REST API with an API key instead.
 
