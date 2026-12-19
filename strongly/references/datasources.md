@@ -7,6 +7,12 @@ S3/MinIO/GCS/Azure object bucket). The user supplies the host and credentials;
 the platform stores them encrypted and hands the connection to apps and workflows
 by id. Strongly does not provision or run the store; it only connects to it.
 
+Data sources are external databases, caches, stores and message queues only; there
+is no API key type. An app's credentials (an API key, a bot token, an HTTP API's
+URL) are the workflow node's or agent connector's own fields (secrets are password
+fields, stored encrypted: e.g. Slack/Discord `botToken`, Web Search `apiKey` and
+`endpoint`, API Caller `token`), or a workload's own environment settings or secrets.
+
 Read this when the task is: registering an external database/warehouse/bucket,
 listing what the user already has connected, testing a connection, introspecting
 its tables or objects before a workflow reads from it, or wiring a data source
@@ -141,7 +147,7 @@ shape:
 - `GET /data-sources/:id/metadata` lists what the source holds: databases,
   schemas, tables or collections, buckets, indexes or topics, with counts and
   sizes where the system reports them. Start here when you do not know the table
-  names. An `api` key and an `mqtt` broker hold no catalogue and have none.
+  names. An `mqtt` broker holds no catalogue and has none (the only type without).
 - `GET /data-sources/:id/table-columns?table=<name>&schema=<optional>` returns one
   table's columns (name, type, nullable, key). Every type with tables or
   collections supports it; where the store declares no schema, fields come from

@@ -119,7 +119,9 @@ connector with the Strongly app target: `{ "tileId": "api-caller", "label":
 the agent names none). Its API Caller tool calls the app through the platform's
 app proxy, signed as the agent's owner (the app gets their `X-Strongly-User-Token`);
 no key or token. With `target: "url"` (the default) it calls external URLs
-(`dataSourceId` for credentials) and refuses an app's address on the platform
+(credentials are its own fields: `authType` `none` | `bearer` (`Authorization: Bearer`) |
+`header` (the key in `authHeader`, default `X-API-Key`), `token` (a password field, stored
+encrypted), and an optional `baseUrl` a relative URL is called under) and refuses an app's address on the platform
 (`<platform>/api/proxy/...`; its own `<slug>.<apps domain>/...` answers 401): use the app target.
 
 Reference-agent starting points (for prefilling the wizard) are served by
