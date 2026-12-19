@@ -124,8 +124,10 @@ terminal), use the Strongly CLI:
   install the CLI (`brew install strongly-ai/tap/strongly`, or
   `curl -fsSL https://strongly.ai/install.sh | sh`) and run
   `strongly setup <client>` (`claude`, `codex`, `cursor`, `vscode`, `windsurf`,
-  `antigravity` or `gemini`; add `--server <their Strongly address>` for a company's own
-  install). It signs them in through the browser and adds the local tools. Do
+  `antigravity` or `gemini`). It signs them in at Strongly Cloud
+  (`https://cloud.strongly.ai`) by default; add `--server <their Strongly address>` for
+  another install, such as a company's own (`strongly login --server <url>` switches the
+  CLI to it). It signs them in through the browser and adds the local tools. Do
   not zip and upload the folder through the REST API with an API key instead.
 
 ### 3. Inside Strongly
@@ -137,7 +139,7 @@ environment: `STRONGLY_API_URL` and/or `STRONGLY_SERVICES` are set.
   (an internal address the platform sets, in every workspace, job and app); its
   REST API is `$STRONGLY_API_URL/api/v1`. Make every API call to it.
 - **Links for the user use `$STRONGLY_BASE_URL`**, the platform's public address
-  (e.g. `https://app.strongly.ai`). `$STRONGLY_API_URL` cannot be opened from a
+  (e.g. `https://cloud.strongly.ai`). `$STRONGLY_API_URL` cannot be opened from a
   browser, so never give the user a link built from it. A workspace port:
   `$STRONGLY_BASE_URL/api/workspace-proxy/$STRONGLY_WORKSPACE_ID/port/3000/`;
   a deployed app: `$STRONGLY_BASE_URL/apps/<app id>/view`.
@@ -160,9 +162,10 @@ the `STRONGLY_*` env vars are set.
   `strongly setup <client>`, or the client's own way to add `<HOST>/mcp` as a
   remote MCP server (the user signs in through the browser). Use an API key
   only when the user prefers it, or for a program that runs on its own.
-- You must supply the **host**: `<HOST>/api/v1`, where `<HOST>` is the user's
-  Strongly deployment (e.g. `https://app.strongly.ai`, or their self-hosted host).
-  Ask the user for it; never hardcode a public one.
+- You must supply the **host**: `<HOST>/api/v1`, where `<HOST>` is the Strongly
+  install the user signs in at: `https://cloud.strongly.ai` (Strongly Cloud, the
+  default) or another, such as their company's own. Ask which when it is not
+  clear; never guess any other host.
 - Authenticate with an API key header: **`X-API-Key: <key>`** on every request.
   The user creates a key in the UI under **Settings → API Keys** (a.k.a.
   Profile → Security → API Keys). You never mint one or ask them to paste a

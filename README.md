@@ -141,8 +141,9 @@ the moment your workspace starts. Nothing to do.
 - A Strongly account.
 - Through the MCP server or the CLI: nothing else; you sign in through the
   browser.
-- Through the REST API from outside Strongly: the host URL of your deployment
-  (for example `https://app.strongly.ai`) and a platform API key, created under
+- Through the REST API from outside Strongly: the address of your install
+  (`https://cloud.strongly.ai` for Strongly Cloud, the default, or your
+  company's own) and a platform API key, created under
   `Settings -> API Keys`. This skill never creates keys for you and never
   handles your passwords.
 

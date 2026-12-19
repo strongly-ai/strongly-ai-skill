@@ -40,21 +40,24 @@ from strongly import Strongly
 client = Strongly()   # STRONGLY_API_URL from the env; no key needed inside Strongly
 ```
 
-**Outside Strongly** (laptop, CI, any external host). Pass the API key and your
-host as `base_url` (the SDK appends `/api/v1` itself). Create the key in the UI
-under **Settings > API Keys** (a.k.a. Profile > Security > REST API Keys):
+**Outside Strongly** (laptop, CI, any external host). Pass the API key; the
+client talks to Strongly Cloud, `https://cloud.strongly.ai`, unless `base_url`
+names another install (the SDK appends `/api/v1` itself). Create the key in the
+UI under **Settings > API Keys** (a.k.a. Profile > Security > REST API Keys):
 
 ```python
+client = Strongly(api_key="sk-...")         # Strongly Cloud; or set STRONGLY_API_KEY in the env
 client = Strongly(
-    api_key="sk-...",                       # or set STRONGLY_API_KEY in the env
-    base_url="https://app.strongly.ai",     # your Strongly host, no /api/v1
+    api_key="sk-...",
+    base_url="https://strongly.example.com",  # another install, such as the company's own; no /api/v1
 )
 ```
 
 Resolution order for credentials: explicit argument, then `STRONGLY_API_KEY` env
-var, then (inside a Strongly workspace) none needed, then `~/.strongly/config`. The base URL comes from `base_url` or the
-`STRONGLY_API_URL` env var. Never hardcode a public host; ask the user for
-theirs.
+var, then (inside a Strongly workspace) none needed. The install comes from
+`base_url`, then the `STRONGLY_API_URL` env var, then Strongly Cloud
+(`https://cloud.strongly.ai`). Ask the user which install they use when it is
+not clear; never guess another host.
 
 **Async.** Every operation has an async twin on `AsyncStrongly`, usable as a
 context manager:
@@ -79,7 +82,7 @@ asyncio.run(main())
 | Option | Default | Purpose |
 |---|---|---|
 | `api_key` | `STRONGLY_API_KEY` env | API key. |
-| `base_url` | `STRONGLY_API_URL` env | Host; SDK appends `/api/v1`. |
+| `base_url` | `STRONGLY_API_URL` env, else `https://cloud.strongly.ai` | The install; SDK appends `/api/v1`. |
 | `timeout` | 30 | Request timeout (seconds). |
 | `max_retries` | 3 | Automatic retries on transient errors. |
 
