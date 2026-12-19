@@ -174,7 +174,7 @@ semantic search.
 
 | Endpoint | Purpose | Key params / body |
 |---|---|---|
-| `GET /library/prompts` | List (`platform=false`: without the platform's own prompts) | `q, type, platform, tags, linkedIds, limit, cursor` |
+| `GET /library/prompts` | List the prompts you can see. Every prompt is a person's own; there are no platform prompts. Installing an agent such as Atlas creates its operating prompt as the installer's | `q, type, tags, linkedIds, limit, cursor` |
 | `GET /library/prompts/search` | Search by meaning and words at once (vector + text, fused), best first; each hit has a rank `score` | `q*, type, tags, limit, popularity, mmr, mmrLambda` |
 | `POST /library/prompts` | Create | body: `name*, content*, type, description, variables, tags, linkedIds, source, encrypted` (`encrypted: true`: content private to the owner, never shared or public, fixed once created) |
 | `GET /library/prompts/:id` · `PATCH /library/prompts/:id` · `DELETE /library/prompts/:id` | Fetch / update (new version) / delete | |
