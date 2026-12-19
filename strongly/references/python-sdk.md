@@ -336,6 +336,8 @@ client.apps.deploy(app.id)
 status = client.apps.status(app.id)          # poll until status.rollout.status is "complete" or "failed"
 # failed: status.rollout.reason says why, status.rollout.rolled_back_to the version still serving
 logs = client.apps.logs(app.id, lines=100)
+for event in client.apps.follow_logs(app.id, lines=0):   # live; reconnects itself (also agents, executions)
+    print(event.pod, event.message)
 
 # Addons (managed Postgres/Redis/Mongo/...)
 addon = client.addons.create(label="my-postgres", type="postgresql",

@@ -1212,6 +1212,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/stop` | Stop it |
 | GET | `/agents/:id/status` | Live status (poll to `healthy`) |
 | GET | `/agents/:id/logs` | Recent log lines (`lines`, `container`) |
+| GET | `/agents/:id/log-stream` | Follow the log live (Server-Sent Events; `Last-Event-ID` resumes; `lines`, `since`, `container`); see apps.md |
 | POST/GET | `/agents/:id/threads` | Create / list conversation threads |
 | GET | `/agents/:agentId/threads/:id` | One thread with its messages (id, role, content, createdAt, appData; an answer's runId, tokens, toolCalls) |
 | DELETE | `/agents/:agentId/threads/:id` | Delete a thread |
