@@ -359,8 +359,9 @@ on its own (Profile > Agent Inbox in the UI, `/profile?tab=inbox`; the inbox pag
 
 The platform sends no text messages (SMS).
 
-A channel works only when the platform has it set up: email needs the agent-mail sender (in
-Admin > Agent messaging), push the platform's push relay. Otherwise that channel's `available`
+A channel works only when the platform has it set up: email needs agent mail (the install setting
+`AGENT_MAIL_DOMAIN`, set when the platform is installed; Admin > Agent messaging shows its status,
+read only), push the platform's push relay. Otherwise that channel's `available`
 is `false` with `unavailableReason`, its settings are kept, and nothing is sent on it.
 **Replies to a forwarded email are not read**:
 answer in the inbox or the chat.
@@ -395,7 +396,7 @@ platform, registeredAt }]`).
 |---|---|---|---|
 | GET | `/me/inbox-forwarding` | The forwarding. STAN tool `get_inbox_forwarding` | `inbox:read` |
 | PATCH | `/me/inbox-forwarding` | JSON Merge Patch of `{ email: { mode, digest, digestTime, address }, push: { mode, digest, digestTime }, quietHours, timeZone }`: a member left out stays; `quietHours: null` removes them; `email.address: null` stops emails and forgets the address (any other value is `400`: it is set only by its code). `digest: true` with a mode other than `all` is `400`. Answers the forwarding. STAN tool `update_inbox_forwarding` | `inbox:write` |
-| POST | `/me/inbox-forwarding/email-verifications` | `{ address }`: emails a code (and a Confirm link) to it from the agent-mail sender; the current address stays in force until the new one is confirmed. `201 { _id, address (masked), expiresAt }`; the code works 10 minutes and 5 tries. `409 agent-mail-not-configured` with no sender; `429 rate-limited` with `Retry-After` within a minute of the last code. STAN tool `send_inbox_forwarding_email_verification` | `credentials:write` |
+| POST | `/me/inbox-forwarding/email-verifications` | `{ address }`: emails a code (and a Confirm link) to it from the platform's agent mail (`agents@<agent-mail domain>`); the current address stays in force until the new one is confirmed. `201 { _id, address (masked), expiresAt }`; the code works 10 minutes and 5 tries. `409 agent-mail-not-configured` when agent mail is not set up; `429 rate-limited` with `Retry-After` within a minute of the last code. STAN tool `send_inbox_forwarding_email_verification` | `credentials:write` |
 | POST | `/me/inbox-forwarding/email-verifications/:id/complete` | `{ code, timeZone? }`: confirms the address; the first one starts at `approvals-and-questions`, no digest. Only the newest address verification (`404` otherwise). Every address change is noticed in the user's notifications and at their account email. Answers the forwarding. STAN tool `complete_inbox_forwarding_email_verification` | `credentials:write` |
 
 The address routes need `credentials:write`, not `inbox:write`: where the user's
