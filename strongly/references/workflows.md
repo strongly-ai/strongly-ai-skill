@@ -598,6 +598,15 @@ secret is stored encrypted, NEVER returned by any call (get, list, export,
 copies, versions, logs, spans), and given to every run (draft and deployed) as
 an environment variable of the same name: `os.environ["PACER_PASSWORD"]`.
 
+Which code gets them (environment variables, secrets and a run's `secretInputs`
+alike): every node's code - the code node, custom nodes, every other catalog
+node - except two tools that run code a model writes. The Code Interpreter
+tool's code gets none of them. The Web Agent (1.13.0 and later) gets only the
+names its task names, written exactly as the name ("sign in with the password
+in PACER_PASSWORD"; a replayed script gets the names its steps name); a name
+its task does not name is not given, an older Web Agent gets none, and its
+logs show only the names it was given.
+
 ```bash
 # Set or replace (editors; an app calling as its owner too). A deployed
 # workflow's worker rolls with it, no undeploy.
