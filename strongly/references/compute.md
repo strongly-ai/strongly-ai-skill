@@ -58,7 +58,7 @@ take their share out of it).
 | `GET /workspaces/:id` | `workspaces:read` | Get one. |
 | `PATCH /workspaces/:id` | `workspaces:write` | Update `name`, `description`, its services (`addons`, `dataSources`, `aiGateways`, `mlModels`, `workflows`, `featureStores`, `agents`; each add-on's and data source's Python client is installed at start), `codingAssistants` (at most one), `skillIds` and `assistantModelId` (Cline's model) (from the next start or restart), or `environmentVariables` (before its first start). `workspaceVolumeSize` (e.g. `"40GB"`) grows the persistent `/workspace` disk at any time, in any status (`stopped` and `error` too); it never shrinks: a size not larger than the current one is `400`, and so is any size on a workspace on a compute cluster (it has no fixed disk: its shared storage grows as it is used). While the disk grows the workspace carries `diskGrowth` `{ to, since, waiting }` (absent once it has the size), and another size meanwhile is `409`. A workspace whose disk filled up is recovered by growing it. CPU, memory, GPU, IDE and image are fixed at create. |
 | `DELETE /workspaces/:id` | `workspaces:write` | Delete. |
-| `POST /workspaces/:id/start` | `workspaces:write` | Start a stopped workspace. A CPU size larger than every machine its pool may start is refused `400`, naming the largest size that runs in CPU and memory (`GET /compute/pools`). |
+| `POST /workspaces/:id/start` | `workspaces:write` | Start a stopped workspace. Any on-demand add-on it selected that is asleep is woken first and the workspace starts once it is ready (a job run does the same). A CPU size larger than every machine its pool may start is refused `400`, naming the largest size that runs in CPU and memory (`GET /compute/pools`). |
 | `POST /workspaces/:id/stop` | `workspaces:write` | Stop a running workspace. |
 | `POST /workspaces/:id/restart` | `workspaces:write` | Restart. |
 | `GET /workspaces/:id/status` | `workspaces:read` | Live status (poll this until running). |
@@ -205,6 +205,29 @@ created, e.g. "A workspace cannot start: 100 GiB disk asked; the largest machine
 gives one workload 88 GiB." This holds on every path (UI, REST, STAN, SDK). Before choosing
 a large size, read the pool's `allowedSizes` (`instanceType`, `maxCpu`, `maxMemoryGib`,
 `maxDiskGib`, `maxGpus`) and stay at or under the largest entry.
+
+**Scale to zero.** Workloads can sleep at 0 replicas when idle and wake only for real
+work. On installs whose scale-to-zero default is on (Strongly Cloud), new workloads sleep
+by default unless their creator sets otherwise:
+- agents with no chosen `onDemandMode` run on demand (clones always do); one wakes only
+  for a chat, an answer to a run waiting on its person, or a due heartbeat or task, never
+  for a sign-in, page load, redeploy or resize (`references/agents.md`);
+- new batch workflows get lifecycle `on-demand` (a Queue-triggered one `always-on`); a
+  handed-over run wakes the worker (`references/workflows.md`); streaming workflows
+  already default to `minReplicas` 0;
+- new apps get `scaleToZero` `{ enabled: true, idleMinutes: 15 }` (`references/apps.md`);
+- new registry and self-hosted model deployments get `schedulingMode` `on_demand`
+  (`references/model-registry.md`, `references/ai-gateway.md`);
+- new add-ons get `addonPolicy` `{ type: "on-demand" }`: an add-on sleeps once every
+  workload that selected it is asleep and no backup runs, and each of them wakes it first
+  (`references/addons.md`).
+
+Existing workflows, apps and models with no setting were moved to these defaults once;
+existing add-ons and chosen agent modes keep theirs. Elsewhere nothing changes unless
+the install turns the default on. A wake has no deadline: a slow cold start (a new node
+or new images, can be minutes) still serves; it fails only when the workload can never
+start (it keeps crashing, its image cannot be pulled, it cannot be scheduled), and the
+error names why.
 
 ---
 

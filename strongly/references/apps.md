@@ -672,11 +672,12 @@ call the app's own API through the proxy instead).
 Chat with the user's agent from the phone as a stream, never a plain request:
 the app relays the platform's run SSE (`POST /agents/:agentId/threads/:id/runs`
 with `Accept: text/event-stream`) unchanged and the phone reads it with
-`AppProxySession.events(path, body:)`. A user's on-demand clone wakes when they
-sign in (or open the app), so it is usually warm by their first question; a
-message to one still asleep wakes it: `thread.run.waiting_for_pod` arrives
-at once (show "waking"), then `pod_ready`, `message.delta`, `completed`; no
-request timeout applies.
+`AppProxySession.events(path, body:)`. A user's on-demand clone does NOT wake
+when they sign in or open the app; their first message after a sleep wakes it:
+`thread.run.waiting_for_pod` arrives at once (show "starting up"), then
+`pod_ready`, `message.delta`, `completed`. No request timeout applies: a slow
+cold start (minutes after a release or on a new node) still answers, and the run
+fails only when the agent can never start, with an error naming why.
 Face ID sign-in: after an email sign-in, `enableBiometricSignIn(reason:)` asks
 once and keeps the session only in the Keychain under `.biometryCurrentSet`
 (`WhenPasscodeSetThisDeviceOnly`, never synced, unreadable once enrolment
@@ -994,14 +995,17 @@ app's size), "scaleUpCooldown": 30-600, "scaleDownCooldown": 60-900 (seconds) }`
 the CPU and memory use itself: there is no polling interval.
 
 **Scale to zero when idle:** `scaleToZero` on `POST /apps` or `PATCH /apps/:id` is
-`{ "enabled": true, "idleMinutes": 1-1440 }` (off by default; `null` turns it off,
-and a sleeping app then starts at once). The running app goes to zero instances
+`{ "enabled": true, "idleMinutes": 1-1440 }` (`null` turns it off, and a sleeping
+app then starts at once). Left out on create, a new app gets
+`{ "enabled": true, "idleMinutes": 15 }` on installs whose scale-to-zero default is
+on (Strongly Cloud) and stays off elsewhere. The running app goes to zero instances
 (status `idle`, no compute charged) once no request or open WebSocket/SSE
 connection has reached it for `idleMinutes`; its next request wakes it. A browser
-sees a Starting page; an API, webhook or WebSocket call waits until it is ready
-(up to 3 minutes), so an app should not depend on in-memory state surviving idle
-periods. A stopped app is never woken. Keep it off for apps called by webhook
-senders that give up in under a minute.
+gets a Starting page that reloads itself; an API, webhook, SSE or WebSocket call
+waits until the app is ready, with no deadline, and fails only when the app can
+never start (the error names why). An app should not depend on in-memory state
+surviving idle periods. A stopped app is never woken. Turn it off (`null`) for
+apps called by webhook senders that give up quickly.
 
 ---
 
