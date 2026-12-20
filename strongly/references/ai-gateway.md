@@ -289,7 +289,8 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `POST /ai-gateway/audio/speech-to-speech` | Voice changer: an audio clip spoken in another voice (multipart, returns binary audio) | `model`, `file`, `voice`, `output_format` (`mp3_44100_128`, `pcm_16000`, ...) |
 | `POST /ai-gateway/ocr` | A document's or image's text as markdown per page (Mistral OCR wire format) | `model`, `document` (`{type: document_url, document_url}` or `{type: image_url, image_url}`, a link or `data:` URL) |
 | `POST /ai-gateway/generations/images` | Image generation | `model`, `prompt`, `n`, `size` |
-| `POST /ai-gateway/generations/videos` · `/music` | Video / music generation (async job) | `model`, `prompt` |
+| `POST /ai-gateway/generations/videos` | Video generation (async job; follow with `GET /ai-gateway/generations/:id` until `completed`, its `result.url` the video, or `failed`) | `model`, `prompt`, `duration?`, `aspect_ratio?`, `image_url?` (image to video: an https URL, or a `data:image/` URI where the model takes image data) |
+| `POST /ai-gateway/generations/music` | Music generation (async job) | `model`, `prompt` |
 | `POST /ai-gateway/generations` | Unified generation (async job) | `model`, `prompt`, `type` (required: image, video or music), `parameters?` |
 | `GET /ai-gateway/generations/:id` · `DELETE /ai-gateway/generations/:id` | Poll / cancel a generation job | |
 | `POST /ai-gateway/moderations` | Content moderation | `model`, `input` |
