@@ -995,8 +995,10 @@ app's size), "scaleUpCooldown": 30-600, "scaleDownCooldown": 60-900 (seconds) }`
 the CPU and memory use itself: there is no polling interval.
 
 **Scale to zero when idle:** `scaleToZero` on `POST /apps` or `PATCH /apps/:id` is
-`{ "enabled": true, "idleMinutes": 1-1440 }` (`null` turns it off, and a sleeping
-app then starts at once). Left out on create, a new app gets
+`{ "enabled": true, "idleMinutes": 1-1440 }`, or `{ "enabled": false }` to turn it
+off (idleMinutes optional when off; a sleeping app then starts at once). Off is
+stored as the app's choice, so the install's default never turns it on again;
+`null` is refused with 400. Left out on create, a new app gets
 `{ "enabled": true, "idleMinutes": 15 }` on installs whose scale-to-zero default is
 on (Strongly Cloud) and stays off elsewhere. The running app goes to zero instances
 (status `idle`, no compute charged) once no request or open WebSocket/SSE
@@ -1004,7 +1006,7 @@ connection has reached it for `idleMinutes`; its next request wakes it. A browse
 gets a Starting page that reloads itself; an API, webhook, SSE or WebSocket call
 waits until the app is ready, with no deadline, and fails only when the app can
 never start (the error names why). An app should not depend on in-memory state
-surviving idle periods. A stopped app is never woken. Turn it off (`null`) for
+surviving idle periods. A stopped app is never woken. Turn it off (`{ "enabled": false }`) for
 apps called by webhook senders that give up quickly.
 
 ---
