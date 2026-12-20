@@ -270,11 +270,13 @@ the notifications bell) holds the messages agents send the user while they are a
 reports, alerts, and the asks STAN waits on them for (an approval, a question, a
 credential). STAN sends them, and so does an agent whose `inboxMessages` setting is on
 (Personality > "Send me inbox messages", off by default; agents.md): its updates and
-questions, which the user answers in the chat via Open in chat. An agent's delete or send
-that waits for its person's OK while they are away from the chat also waits here: Approve
-runs it (`POST /agents/:agentId/runs/:id/approve`), Decline tells the agent no (`POST
-/agents/:agentId/runs/:id/reject`), and the conversation goes on in a new run; answering in
-the chat, or sending a new message there, settles it. It is separate from
+questions, which the user answers in the chat via Open in chat. An agent's call that a
+governance policy holds (governance.md section 1.1) also waits here, one message per
+approver (the run's person, or each of the rule's reviewers), naming the policy and rule:
+Approve counts their OK (`POST /agents/:agentId/runs/:id/approve`), Decline tells the agent
+no (`POST /agents/:agentId/runs/:id/reject`); once the hold is decided the conversation goes
+on in a new run. Answering in the chat, or sending a new message there, settles it. A call
+STAN holds by the user's own approval rules (section 5.2) waits here too. It is separate from
 notifications (the bell, `/notifications`), which carry platform events.
 
 Messages belong to the signed-in user: another user's message answers `404
@@ -422,6 +424,33 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 ```
 
 ---
+
+### 5.2 STAN's own approval rules
+
+STAN is not under governance policies. Each user sets STAN's own rules in Profile >
+Preferences (STAN card, Approvals), stored with their STAN settings and read and written
+through `GET` / `PATCH /stan/settings` (field `approvals`; scope `stan:execute`; only the
+fields sent change). STAN starts with no limits and no gates:
+
+| Field | Values | Starts |
+|---|---|---|
+| `askBefore` | `{ effects: [delete, destructive, send, spend, write], tools: [names] }`: calls STAN asks about in chat | none |
+| `whenCannotAsk` | `refuse`, `proceed`, `wait` (the run pauses `awaiting_approval` and the inbox asks): an asking call on a run the user is not in (heartbeat, task) | `wait` |
+| `autonomousDeletes` | `refuse`, `ask`, `allow`: deletes in heartbeats and tasks | `allow` |
+| `subAgentDeletes` | `defer-to-parent`, `refuse`, `allow`: deletes by STAN's sub-agents | `allow` |
+| `whenRulesCheckFails` | `{ refuse: [effects] }`: when the user's library rules cannot be checked, these refuse and the rest run | none |
+| `mayApproveHeldCalls` | `true` / `false`: STAN may answer agents' held calls and governance reviews (only where the rule or gate also allows models) | `true` |
+
+```bash
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"approvals":{"askBefore":{"effects":["delete"],"tools":[]},"autonomousDeletes":"refuse"}}' \
+  "$BASE/stan/settings" | jq '.data.approvals'
+```
+
+A STAN run that holds a call reads `awaiting_approval` with `pendingApproval` (`question`,
+`toolName`, `arguments`, `toolCallId`): `POST /stan/runs/:id/approve` (the next run runs the
+stored call first, without the model asking again) or `POST /stan/runs/:id/reject` (scope
+`stan:execute`). The user's library rules (`must-not`) still apply to STAN as configured.
 
 ## Checklist
 - [ ] Auth set per `SKILL.md` (outside Strongly: `X-API-Key`; inside: injected bearer), `$BASE` chosen to match.

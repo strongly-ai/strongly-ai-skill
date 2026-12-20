@@ -67,6 +67,11 @@ curl -s -X DELETE "${auth[@]}" "$BASE/governance/policies/$POLICY"
 the policy builder produces. Do not hand-author it blind. `GET` an existing
 policy and copy its `stages` shape rather than guessing field names.
 
+A policy's approval gates carry `approvalConfig.modelsMayApprove`: whether a model
+(STAN, an agent's key, a connected AI app) may decide the gate. It starts `true`; set
+it `false` to keep the decision with people (a model's decide then answers `403`); left out
+on create, it is `true`.
+
 `applicableResourceTypes` must be drawn from the platform's fixed list. Fetch it:
 
 ```bash
@@ -94,8 +99,58 @@ curl -s "${auth[@]}" "$BASE/governance/audit?action=gate_approved" | jq '.data' 
 | `PATCH /governance/policies/:id` | `governance:write` | Update a policy |
 | `DELETE /governance/policies/:id` | `governance:write` | Delete a policy |
 | `GET /governance/resource-types` | `governance:read` | Resource types a policy can target |
+| `GET /governance/agent-action-options` | `governance:read` | What an agent action rule can say: one object `{ effects, runKinds, outcomes, conditions, approvers, newRule }` (STAN tool `get_governance_agent_action_options`) |
+| `GET /governance/policy-templates` | `governance:read` | Policy templates offered, e.g. "Confirm deletes and sends in chat" (a plain list in `data`, no paging; STAN tool `list_governance_policy_templates`) |
 | `GET /governance/metrics` | `governance:read` | Aggregate governance metrics |
 | `GET /governance/audit` | `governance:read` (admin) | Governance audit log (admin only; filters `entityType`, `action`, `userId`, `startDate`, `endDate`) |
+
+### 1.1 Agent action rules
+
+A policy's `actionRules` govern the tool calls of the agents in its solutions (a
+solution's `agent` workloads: one agent by id, or `"*"` for every agent). An agent with
+no such rule has no check on its calls (its library rules still apply), including when
+the check cannot be reached; there are no built-in rules. Only published policies
+(active, not draft) apply. A rule is only what the user sets:
+
+| Field | Values |
+|---|---|
+| `id`, `name` | the rule's id (unique in the policy) and the name every ask and refusal shows |
+| `match.effects` | any of `delete`, `destructive` (deletes, overwrites or ends), `send`, `spend`, `write` (anything not read-only), as the tool declares them |
+| `match.tools` | tool names; a rule matches at least one effect or tool |
+| `match.runKinds` | `chat` (web chat, iPhone app), `api` (REST / SDK), `visitor` (website visitors), `autonomous` (heartbeats, tasks, workflow triggers, other agents, inbound channels); none = all |
+| `match.recipientOutsideOrganization` | `true`: only a send to someone who is not a user of the agent's organization (or to undeclared recipients) |
+| `match.amountAbove` | `{ value, unit }`: only a spend above it (or of an undeclared amount, or another unit) |
+| `onMatch` | `require-approval` or `refuse` (never runs) |
+| `approvers` | `runPerson` (the chat's person; the agent's owner for autonomous and visitor runs) or `reviewers` |
+| `reviewers` | `{ entries: [{type: user\|role\|group, identifier, isActive, canDelegate}], approvalLogic: all\|any\|majority }`, required when reviewers approve or an outcome is `reviewers` |
+| `whenApproverUnavailable` | the approver cannot answer now (no stream, the person left, an autonomous or API run): `refuse`, `proceed`, `wait` (held, in the Agent Inbox) or `reviewers` |
+| `whenCheckUnavailable` | the governance check cannot be reached: same four outcomes |
+| `modelsMayApprove` | `true` / `false`: whether STAN, an agent or a connected AI app may answer the hold (new rules start `true`) |
+
+Several matching rules each add a requirement of one hold; any `refuse` refuses, any
+decline declines. Holds, votes, refusals and outage outcomes are in the governance audit
+(`entityType` `agent-action`).
+
+```bash
+# Start from the template ("Confirm deletes and sends in chat"), change it, publish it
+TEMPLATE=$(curl -s "${auth[@]}" "$BASE/governance/policy-templates" | jq '.data[0].policy')
+POLICY=$(echo "$TEMPLATE" | jq '. + {isActive:true,isDraft:false}' | curl -s -X POST "${auth[@]}" \
+  -H 'Content-Type: application/json' -d @- "$BASE/governance/policies" | jq -r '.data._id')
+
+# Or a rule of your own: sends to outside addresses go to a reviewer, models may not approve
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' -d '{"actionRules":[{
+  "id":"outside-sends","name":"Sends outside the organization",
+  "match":{"effects":["send"],"tools":[],"runKinds":["chat","api","visitor","autonomous"],"recipientOutsideOrganization":true},
+  "onMatch":"require-approval","approvers":"reviewers",
+  "reviewers":{"entries":[{"type":"user","identifier":"<userId>","isActive":true,"canDelegate":false}],"approvalLogic":"any"},
+  "whenApproverUnavailable":"reviewers","whenCheckUnavailable":"wait","modelsMayApprove":false}]}' \
+  "$BASE/governance/policies/$POLICY" | jq '.data.actionRules'
+
+# Then add the policy to a solution whose workloads include the agents ({"type":"agent","id":"<agentId>"} or "*")
+```
+
+A rule with `api` run kind holds runs of apps that send messages over the API: add it only
+when the app answers holds (`POST /agents/:agentId/runs/:id/approve|reject`).
 
 ---
 
@@ -264,6 +319,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/guardrails/statistics" | jq '.data'
 
 ## Checklist
 - [ ] Policy `stages` copied from an existing policy's shape, not hand-guessed.
+- [ ] Agent action rules: each names at least one effect or tool; reviewers named when an approver or outcome is `reviewers`; the policy published and added to a solution with the agents. No policy = no checks.
 - [ ] `applicableResourceTypes` values drawn from `GET /governance/resource-types`.
 - [ ] Solution flow in order: create, read `requirements`, `submit` each gate, review, `recompute`.
 - [ ] `decision` is one of `approved`, `denied`, `conditional`; `waive` needs a `reason` and is admin-only.

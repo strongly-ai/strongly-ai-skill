@@ -310,7 +310,7 @@ Read the matching reference before doing detailed work in that area:
 | **AI Gateway** (call 3rd-party & self-hosted models, decision models, keys, guardrails, analytics) | `references/ai-gateway.md` | `/ai-gateway/models`, `/ai-gateway/provider-keys`, `/ai-gateway/chat/completions`, `/ai-gateway/decisions`, `/ai-gateway/guardrails` |
 | **Compute** (workspaces, environments, clusters, node pools, volumes, code sessions) | `references/compute.md` | `/workspaces`, `/environments`, `/compute`, `/volumes`, `/code-sessions` |
 | **Projects** (project + filesystem + Kanban board) | `references/projects.md` | `/projects`, `/projects/:id/board` |
-| **Governance** (policies, gates, evidence, guardrails) | `references/governance.md` | `/governance`, `/ai-gateway/guardrails` |
+| **Governance** (policies, gates, agent action rules, evidence, guardrails) | `references/governance.md` | `/governance`, `/ai-gateway/guardrails` |
 | **FinOps** (costs, budgets, resource groups) | `references/finops.md` | `/finops` |
 | **Marketplace** (browse & deploy offerings, metered usage) | `references/marketplace.md` | `/marketplace/items`, `/marketplace/usage-events` |
 | **Library primitives** (memory, rules, prompts, tasks, skills, preferences, pools) | `references/library.md` | `/primitives/memories`, `/primitives/rules`, `/library/prompts`, `/primitives/tasks`, `/library/skills`, `/primitives/preferences`, `/library/pools` |

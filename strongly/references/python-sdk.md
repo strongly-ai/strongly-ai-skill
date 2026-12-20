@@ -398,15 +398,27 @@ for event in client.agents.chat("wf_abc123", "thread_123", "Find last week's mee
         print("\n--- done ---")
 ```
 
-With `interactive=True` the run pauses before a tool that declares it deletes or sends
-(`thread.run.confirmation_required`); answer with `client.agents.approve_run(agent_id, run_id,
-tool_call_id)`, `client.agents.reject_run(agent_id, run_id, tool_call_id)` (the call is not run,
-the agent is told its person declined, and the conversation goes on) or
+An agent asks before an action only when a governance policy's action rules say so
+(`client.governance.create_policy(..., action_rules=[...])`; a ready policy from
+`client.governance.policy_templates()`, such as "Confirm deletes and sends in chat"). With
+`interactive=True` a call a rule holds for the run's person waits in the stream
+(`thread.run.confirmation_required`, with `policy` and `requirements`); answer with
+`client.agents.approve_run(agent_id, run_id, tool_call_id, reason=None)`,
+`client.agents.reject_run(agent_id, run_id, tool_call_id, reason=None)` (the call is not run,
+the agent is told it was declined, and the conversation goes on) or
 `client.agents.cancel_run(agent_id, run_id)`. Approve and reject answer an `AgentRunOutcome`
-(`approved` `True` or `False`); on a run that ended its turn on the held call
-(`awaiting_confirmation`: its person left the chat, and the call waits in their Agent Inbox)
-they resume the conversation in a new run, `resumed_run_id`. `ConflictError` when the run is not
-waiting on that call. Without it the run never waits.
+(`approved`, `decided`, `votes`): `decided` is `False` (and `approved` `None`) while other
+approvers (reviewers) are still to answer. On a run that ended its turn on the held call (`awaiting_confirmation`: nobody
+answered in the stream, and the call waits in its approvers' Agent Inboxes) a decided answer
+resumes the conversation in a new run, `resumed_run_id`. `ConflictError` when the run is not
+waiting on that call; `PermissionDeniedError` when you may decide none of its rules, or you call
+as a model and a rule does not allow models. An agent with no such rule never waits.
+
+STAN is not under governance: `client.stan_settings.update_approvals(ask_before={"effects":
+["delete"]}, autonomous_deletes="refuse", ...)` sets its own approval rules (no limits until
+set; read them on `client.stan_settings.personality().approvals`). A STAN run that holds a call
+reads `awaiting_approval` with `pending_approval`; answer with `client.stan.approve_run(run_id)`
+(the next run runs the stored call first) or `client.stan.reject_run(run_id)`.
 `client.agents.update_config(agent_id, inbox_messages=True)` lets the agent send its person
 Agent Inbox messages (updates or questions); off by default.
 

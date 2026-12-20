@@ -545,26 +545,47 @@ The `computer` tool counts only an unbroken row of the same action (screenshots
 Every call of the reply the guard stops gets a `thread.run.tool_result`
 (`status: failed`, `output.loop_stopped: true`), so no tool card stays running.
 
-**Deletes and sends ask first, in an interactive chat.** Pass `"interactive": true`
-only when your client shows its user Confirm / Cancel: before a tool that declares
-it deletes or sends (`destructiveHint` / `sendsHint` annotations; `send_message`
-to another agent is a send; a workflow tool declares what its nodes declare) the run pauses
-with `data: {"event":"thread.run.confirmation_required","data":{"run_id","tool_call_id",
-"tool","arguments","kind"}}` and the stream stays open (a `:` comment every 15 s).
-Answer with `POST /agents/:agentId/runs/:id/approve {"toolCallId"}` (the call
-runs; `thread.run.confirmed`; STAN tool `approve_agent_run`), `POST
-/agents/:agentId/runs/:id/reject {"toolCallId"}` (the call is not run, the agent is
-told its person declined, and the conversation goes on; STAN tool `reject_agent_run`)
-or `POST /agents/:agentId/runs/:id/cancel` (the run ends cancelled; the call never
-ran). Approve and reject (scope `agents:write`) answer `{ runId, toolCallId,
-approved }` (`true` or `false`). When the person leaves the chat, the run ends its
-turn on the held call (run status `awaiting_confirmation`) and the call also waits in
-their Agent Inbox (account.md section 5); approving or declining it then resumes the
-conversation in a new run, and the answer adds `resumedRunId`, the run that goes on.
-Answering in the chat, or sending a new message there, settles the inbox item. `409`
-when the run is not waiting on that call, or it was already approved or declined.
-Without `interactive` (scripts, STAN, apps that only read the stream) the run never
-waits: it follows the agent's rules.
+**An agent asks before an action only when a governance policy says so.** There is
+no built-in confirm: an agent with no governance policy on its calls runs every tool at
+once (its library rules, such as `must-not`, still refuse what they match), including
+when the check cannot be reached. A policy's **action rules** (governance.md section
+1.1) decide, per call, from what the tool declares (`destructiveHint`, `sendsHint`,
+`spendsHint` annotations; `send_message` to another agent is a send; a workflow tool
+declares what its nodes declare): run it, refuse it (the agent is told the rule's
+name), or hold it for the run's person or the rule's reviewers. To get the old "confirm
+deletes and sends in chat", create a policy from the "Confirm deletes and sends in chat"
+template and add it to a solution with the agents.
+
+Pass `"interactive": true` only when your client shows its user Confirm / Cancel: a
+call a rule holds for the run's person then pauses with `data:
+{"event":"thread.run.confirmation_required","data":{"run_id","tool_call_id","tool",
+"arguments","kind","policy","requirements"}}` and the stream stays open (a `:`
+comment every 15 s). `kind` is the first of `delete`, `send`, `spend`, `write` the call
+declares; `policy` is `{ policyId, policyName, ruleId, ruleName }` (show the rule's
+name on the card); `requirements` lists every rule the call waits on (`approvers`
+`runPerson` or `reviewers`, `modelsMayApprove`). Answer with `POST
+/agents/:agentId/runs/:id/approve {"toolCallId","reason"?}` (STAN tool
+`approve_agent_run`), `POST /agents/:agentId/runs/:id/reject {"toolCallId","reason"?}`
+(the call is not run, the agent is told it was declined, and the conversation goes on;
+STAN tool `reject_agent_run`) or `POST /agents/:agentId/runs/:id/cancel` (the run ends
+cancelled; the call never ran). An answer counts for each rule the caller may decide
+(the run's person: its user, the agent's owner or an admin; a reviewer rule: a
+qualifying reviewer, an admin settles it); one decline decides the hold. Approve and
+reject (scope `agents:write`) answer `{ runId, toolCallId, approved, resumedRunId?,
+decided: true, votes }` once decided, or `{ runId, toolCallId, decided: false, votes }`
+while other approvers are still to answer; a vote is `{ toolCallId, requirementKey,
+userId, userName, decision: approved|declined, reason?, at, isAdmin, model }`. `403` when the caller
+may decide none of its rules, or a model calls (STAN, an agent's key, a connected AI
+app) and a rule's `modelsMayApprove` is off.
+
+A hold nobody answers in the stream (no `interactive`, the person left the chat, an
+autonomous or API run) follows each rule's `whenApproverUnavailable`: `refuse` (not
+run), `proceed` (runs), `wait` or `reviewers` (the run ends its turn on the held call,
+status `awaiting_confirmation`, and the call waits in its approvers' Agent Inboxes,
+account.md section 5); approving or declining it then resumes the conversation in a
+new run, and the answer adds `resumedRunId`. Answering in the chat, or sending a new
+message there, settles the inbox items. `409` when the run is not waiting on that
+call, or the hold was already decided.
 
 The stream is SSE `data:` lines terminated by `data: [DONE]`. A runtime failure
 arrives as an event `data: {"event":"error","data":{"error":"...","code":"...",
@@ -643,8 +664,8 @@ A run: `_id`, `threadId`, `agentId`, `userId`, `triggerSource`, `status`,
 `usage`, `error`, `private`, and `toolCalls` in call order. A field a run does not
 have is left out.
 
-`status` is `in_progress` or `awaiting_confirmation` (waiting for a confirm of a
-delete or send) while the run is going, then `completed`, `failed` or `cancelled`
+`status` is `in_progress` or `awaiting_confirmation` (a call a governance policy
+holds waits for its approver) while the run is going, then `completed`, `failed` or `cancelled`
 with `endedAt`. `GET /agents/:agentId/runs/:id` checks a going run with the agent
 on every read: a run whose agent stopped under it reads `failed` with the reason
 in `error`, so polling it to hold a chat turn always ends. `502
@@ -1221,9 +1242,9 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:agentId/threads/:id/runs` | Send a message, or run on one already on the thread (`messageId`) (SSE stream; one run of a thread at a time, a later one gets `thread.run.queued` and waits) |
 | GET | `/agents/:agentId/threads/:id/runs` | A thread's runs, newest first (paged): status, usage, tool calls in order |
 | GET | `/agents/:agentId/runs/:id` | One run: status, usage, each tool call's arguments, status, duration and result size |
-| POST | `/agents/:agentId/runs/:id/approve` | Confirm the delete or send an interactive run waits on (`toolCallId`); a run held in `awaiting_confirmation` resumes in a new run (`resumedRunId`) |
-| POST | `/agents/:agentId/runs/:id/reject` | Decline it (`toolCallId`): the call is not run, the agent is told, the conversation goes on (`resumedRunId` as for approve) |
-| POST | `/agents/:agentId/runs/:id/cancel` | Stop a run (a waiting delete or send never runs) |
+| POST | `/agents/:agentId/runs/:id/approve` | Approve a call a governance policy holds (`toolCallId`, `reason?`); answers `decided` and `votes`; a decided hold in `awaiting_confirmation` resumes in a new run (`resumedRunId`) |
+| POST | `/agents/:agentId/runs/:id/reject` | Decline it (`toolCallId`, `reason?`): the call is not run, the agent is told, the conversation goes on (`resumedRunId` as for approve) |
+| POST | `/agents/:agentId/runs/:id/cancel` | Stop a run (a held call never runs) |
 | GET | `/agents/:id/analytics` | Usage analytics (`days`) |
 | GET | `/agents/:id/time-series` | Its AI Gateway calls and tokens over time (`window`) |
 | GET | `/agents/:id/sessions` | Chat sessions (`state`) |
