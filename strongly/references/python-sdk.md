@@ -230,6 +230,9 @@ sessions against the deployment:
 # No idle end or session length cap unless you set one
 # (idle_timeout_seconds, max_session_duration_seconds).
 client.streaming.deploy(workflow_id="wf-voice-agent")
+# With no length cap the session's ws_token is short-lived: keep it fresh
+# while the session is live with
+# client.streaming.refresh_session_token(session_id, ws_token).
 
 session = client.streaming.start_session(
     workflow_id="wf-voice-agent",

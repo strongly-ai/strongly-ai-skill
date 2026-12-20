@@ -751,6 +751,7 @@ curl -s -X DELETE "${auth[@]}" "$BASE/streaming-sessions/$SID"
 | POST | `/streaming-workflows/:id/undeploy` | Tear down; return to draft |
 | GET | `/streaming-workflows/:id/deployments` · `/sessions` | Deployments (`status` deploying / deployed / undeploying / undeployed / failed; `ephemeral: true` rows are builder test workers) / sessions for a workflow |
 | POST | `/streaming-sessions` | Start a session (`workflowId` required, `mode` production / draft); returns `sessionId`, `wsUrl`, `wsToken` (and `publicWsUrl` when called from inside the platform) |
+| POST | `/streaming-sessions/:id/refresh` | A fresh `wsToken` for a live session, from its current one (body `wsToken`); a session with no length cap starts with a short-lived token the client keeps fresh while the session is live. 409 `session_ended` / `workflow_undeployed` once it can no longer be used; answers like start |
 | GET | `/streaming-sessions` · `/streaming-sessions/:id` | List / get sessions (a `failed` session's `failure_reason` says why: `deployment_failed` = its worker could never start, and the session fails at once instead of waiting in `pending`; the reason, in plain words, is in the last `state_history` entry) |
 | GET | `/streaming-sessions/:id/status` | Live deployment readiness (gate on `deployment.health.replicas.ready >= 1`) |
 | POST | `/streaming-sessions/:id/inject` | Inject a text message (`text` required, `role`) |
