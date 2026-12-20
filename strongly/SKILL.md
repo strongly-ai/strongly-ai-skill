@@ -122,7 +122,7 @@ terminal), use the Strongly CLI:
   user; never pick one silently.
 - If neither the tools nor the `strongly` command exist, tell the user to
   install the CLI (`brew install strongly-ai/tap/strongly`, or
-  `curl -fsSL https://strongly.ai/install.sh | sh`) and run
+  `curl -fsSL https://www.strongly.ai/install.sh | sh`) and run
   `strongly setup <client>` (`claude`, `codex`, `cursor`, `vscode`, `windsurf`,
   `antigravity` or `gemini`). It signs them in at Strongly Cloud
   (`https://cloud.strongly.ai`) by default; add `--server <their Strongly address>` for
