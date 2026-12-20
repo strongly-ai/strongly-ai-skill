@@ -274,7 +274,8 @@ questions, which the user answers in the chat via Open in chat. An agent's call 
 governance policy holds (governance.md section 1.1) also waits here, one message per
 approver (the run's person, or each of the rule's reviewers), naming the policy and rule:
 Approve counts their OK (`POST /agents/:agentId/runs/:id/approve`), Decline tells the agent
-no (`POST /agents/:agentId/runs/:id/reject`); once the hold is decided the conversation goes
+no, with the reason they give, if any (`POST /agents/:agentId/runs/:id/reject`; the message's
+`decision.reasonGiven` says whether the agent was given it); once the hold is decided the conversation goes
 on in a new run. Answering in the chat, or sending a new message there, settles it. A call
 STAN holds by the user's own approval rules (section 5.2) waits here too. It is separate from
 notifications (the bell, `/notifications`), which carry platform events.

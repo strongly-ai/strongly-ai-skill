@@ -573,13 +573,14 @@ name on the card); `requirements` lists every rule the call waits on (`approvers
 `runPerson` or `reviewers`, `modelsMayApprove`). Answer with `POST
 /agents/:agentId/runs/:id/approve {"toolCallId","reason"?}` (STAN tool
 `approve_agent_run`), `POST /agents/:agentId/runs/:id/reject {"toolCallId","reason"?}`
-(the call is not run, the agent is told it was declined, and the conversation goes on;
-STAN tool `reject_agent_run`) or `POST /agents/:agentId/runs/:id/cancel` (the run ends
+(the call is not run, the agent is told it was declined and given the reason as `reason`
+of the call's result, and the conversation goes on; STAN tool `reject_agent_run`) or `POST /agents/:agentId/runs/:id/cancel` (the run ends
 cancelled; the call never ran). An answer counts for each rule the caller may decide
 (the run's person: its user, the agent's owner or an admin; a reviewer rule: a
 qualifying reviewer, an admin settles it); one decline decides the hold. Approve and
 reject (scope `agents:write`) answer `{ runId, toolCallId, approved, resumedRunId?,
-decided: true, votes }` once decided, or `{ runId, toolCallId, decided: false, votes }`
+decided: true, votes }` once decided (a decline with a reason adds `reasonGiven`: `false`
+when the agent still runs a version that takes none, until it is redeployed), or `{ runId, toolCallId, decided: false, votes }`
 while other approvers are still to answer; a vote is `{ toolCallId, requirementKey,
 userId, userName, decision: approved|declined, reason?, at, isAdmin, model }`. `403` when the caller
 may decide none of its rules, or a model calls (STAN, an agent's key, a connected AI
@@ -1251,7 +1252,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/:agentId/threads/:id/runs` | A thread's runs, newest first (paged): status, usage, tool calls in order |
 | GET | `/agents/:agentId/runs/:id` | One run: status, usage, each tool call's arguments, status, duration and result size |
 | POST | `/agents/:agentId/runs/:id/approve` | Approve a call a governance policy holds (`toolCallId`, `reason?`); answers `decided` and `votes`; a decided hold in `awaiting_confirmation` resumes in a new run (`resumedRunId`) |
-| POST | `/agents/:agentId/runs/:id/reject` | Decline it (`toolCallId`, `reason?`): the call is not run, the agent is told, the conversation goes on (`resumedRunId` as for approve) |
+| POST | `/agents/:agentId/runs/:id/reject` | Decline it (`toolCallId`, `reason?`): the call is not run, the agent is told and given the reason (`reasonGiven`), the conversation goes on (`resumedRunId` as for approve) |
 | POST | `/agents/:agentId/runs/:id/cancel` | Stop a run (a held call never runs) |
 | GET | `/agents/:id/analytics` | Usage analytics (`days`) |
 | GET | `/agents/:id/time-series` | Its AI Gateway calls and tokens over time (`window`) |
