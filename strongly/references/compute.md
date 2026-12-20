@@ -212,7 +212,7 @@ by default unless their creator sets otherwise:
 - agents with no chosen `onDemandMode` run on demand (clones always do); one wakes only
   for a chat, an answer to a run waiting on its person, or a due heartbeat or task, never
   for a sign-in, page load, redeploy or resize (`references/agents.md`);
-- new batch workflows get lifecycle `on-demand` (a Queue-triggered one `always-on`); a
+- new batch workflows get lifecycle `on-demand` (a Queue- or Webhook-triggered one `always-on`); a
   handed-over run wakes the worker (`references/workflows.md`); streaming workflows
   already default to `minReplicas` 0;
 - new apps get `scaleToZero` `{ enabled: true, idleMinutes: 15 }` (`references/apps.md`);
