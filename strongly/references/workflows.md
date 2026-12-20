@@ -534,6 +534,18 @@ A generic webhook signs `X-Webhook-Signature: sha256=<hex HMAC of the raw body>`
 with `config.requireTimestamp` on, the caller also sends `X-Webhook-Timestamp`
 (Unix seconds) and signs `"<timestamp>.<raw body>"`, and a timestamp more than
 `config.maxTimestampAge` seconds either side of now is refused (401).
+`config.provider` is also `slack`, `github`, `stripe`, `zoom`, `hubspot`, `shopify`,
+`twilio` or `microsoft-graph`: `config.secret` is then that service's signing secret
+(Zoom secret token, HubSpot or Shopify app client secret, Twilio auth token, or the
+`clientState` set on a Microsoft Graph subscription), and the `invocation` block's
+`signatureHeader` says what it signs. Slack `url_verification`, Zoom
+`endpoint.url_validation` and Microsoft Graph `validationToken` checks are answered by
+the platform (no run), so deploy before adding the URL in the service. Twilio posts a
+form (the run's `data.body` is its fields). `config.dedupeDeliveries` (default on for
+GitHub, Stripe, Slack, Shopify, Twilio): a resent delivery gets the first delivery's run.
+To have an agent answer Slack: Webhook (slack, events `app_mention`) -> Agent Trigger
+(`message` from `data.parsed_data.text`) -> Slack `sendMessage` (`channel` from
+`parsed_data.channel_id`, `thread_ts` from `parsed_data.thread_ts`).
 A **Form** trigger's block gives its public URL (`POST /api/v1/forms/<id>`, no auth,
 multipart or JSON) and `captcha`: with CAPTCHA on, `config.captchaSecretKey` must be
 set or every submission is refused. A refused submission tells the submitter only
