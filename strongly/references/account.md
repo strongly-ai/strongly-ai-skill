@@ -435,10 +435,29 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 
 ---
 
-### 5.2 STAN's own approval rules
+### 5.2 STAN's settings and its own approval rules
+
+Every STAN setting is on one page, Profile > Preferences: model, personality, how STAN talks
+to the user (business, technical, or decided by STAN), STAN on every page, proactive
+suggestions, learning, approvals, the heartbeat (on/off, interval, repair failed tasks), and
+the lists STAN keeps for the user (watches, scheduled tasks, memories, skills).
+`GET /stan/settings` answers `personality`, `userType`, `approvals`, `model` (`{ id, name }`
+or null), `learning`, `everyPage` and `proactiveSuggestions`; `PATCH /stan/settings` takes
+any of `personality`, `userType`, `approvals`, `modelId` (a model or routing group `/model`
+offers; the current session switches and new ones start on it), `learning`, `everyPage` and
+`proactiveSuggestions`. `learning` (memories from the user's messages and the embedding of
+each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
+heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
+
+A user's STAN sessions (scope `stan:execute`, the caller's own only; another user's is `404`):
+`GET /stan/sessions?q=` finds sessions by name or by anything said in them; `PATCH
+/stan/sessions/:id` `{ "name" }` names one; `GET /stan/sessions/:id/runs` gives each run's tokens
+(`usage`) and tool calls (arguments and results redacted as recorded); `GET
+/stan/sessions/:id/plans` its plans of any age; `GET /stan/sessions/:id/export` the whole session
+as one document; `POST /stan/sessions/:id/clone` forks it into a new session (`201`).
 
 STAN is not under governance policies. Each user sets STAN's own rules in Profile >
-Preferences (STAN card, Approvals), stored with their STAN settings and read and written
+Preferences (STAN, Approvals), stored with their STAN settings and read and written
 through `GET` / `PATCH /stan/settings` (field `approvals`; scope `stan:execute`; only the
 fields sent change). STAN starts with no limits and no gates:
 
