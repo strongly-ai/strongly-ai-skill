@@ -416,10 +416,12 @@ a truly ready agent reports `healthy`. Other values are `starting`, `running`
 `409 agent-not-running` only when the agent is not started at all. An agent in
 `starting` is not yet answering: chat it too early and the stream can come back empty or null.
 That empty/null answer is a DEPLOY problem, not the agent's response. When it
-happens, read `GET /agents/:id/logs?lines=200` rather than retrying blindly.
+happens, read `GET /agents/:id/logs?limit=200` rather than retrying blindly. It is a cursor
+page like app logs: the newest lines, oldest first, and `meta.nextCursor` (`?cursor=`) for the
+lines before; `meta.note` says why there are none (no running worker).
 
 ```bash
-curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/logs?lines=200" | jq -r '.data'
+curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/logs?limit=200" | jq -r '.data[].message, .meta.nextCursor'
 ```
 
 ---
@@ -1241,7 +1243,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/redeploy` | Restart a running agent to apply pending changes |
 | POST | `/agents/:id/stop` | Stop it |
 | GET | `/agents/:id/status` | Live status (poll to `healthy`) |
-| GET | `/agents/:id/logs` | Recent log lines (`lines`, `container`) |
+| GET | `/agents/:id/logs` | A page of log lines from the newest (`limit`, `cursor`, `since`, `q`, `container`) |
 | GET | `/agents/:id/log-stream` | Follow the log live (Server-Sent Events; `Last-Event-ID` resumes; `lines`, `since`, `container`); see apps.md |
 | POST/GET | `/agents/:id/threads` | Create / list conversation threads |
 | GET | `/agents/:agentId/threads/:id` | One thread with its messages (id, role, content, createdAt, appData; an answer's runId, tokens, toolCalls) |

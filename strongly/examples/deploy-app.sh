@@ -31,7 +31,7 @@ while true; do
   echo "    build: $BS"
   case "$BS" in
     completed) break ;;
-    failed)    echo "!! build failed, logs:"; api "$HOST/api/v1/apps/$APP_ID/build-logs?level=error" | jq -r '.data'; exit 1 ;;
+    failed)    echo "!! build failed, logs:"; api "$HOST/api/v1/apps/$APP_ID/build-logs?level=error&limit=200" | jq -r '.data[].message'; exit 1 ;;
     *)         sleep 10 ;;
   esac
 done
@@ -45,7 +45,7 @@ while true; do
   echo "    app: $ST"
   case "$ST" in
     running) echo "==> App is live: $APP_ID"; exit 0 ;;
-    error)   echo "!! deploy failed, logs:" >&2; api "$HOST/api/v1/apps/$APP_ID/logs" | jq -r '.data' >&2; exit 1 ;;
+    error)   echo "!! deploy failed, logs:" >&2; api "$HOST/api/v1/apps/$APP_ID/logs?limit=200" | jq -r '.data[].message' >&2; exit 1 ;;
     *)       sleep 10 ;;
   esac
 done

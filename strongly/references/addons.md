@@ -134,8 +134,9 @@ data volume, so a stopped addon can be started later. All four actions (`start`,
 ## 6. Logs and metrics
 
 ```bash
-# Container logs. Optional: lines (tail), since (ISO 8601), container (if multi-container).
-curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/logs?lines=200" | jq -r '.data'
+# Container logs, a page at a time from the newest: limit (default 50, max 200), since (ISO 8601),
+# container (if multi-container). meta.nextCursor -> ?cursor= reads the lines before; null at the first line.
+curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/logs?limit=200" | jq -r '.data[].message, .meta.nextCursor'
 
 # Current CPU / memory / disk usage.
 curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/metrics" | jq '.data'

@@ -330,7 +330,8 @@ arrives, so a field after the file is refused (400).
 ```bash
 # Poll the build to completed BEFORE deploying (pending|building|completed|failed).
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-status" | jq -r '.data.status'      # until "completed"
-curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error" | jq -r '.data'   # on "failed"
+curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error&limit=200" | jq -r '.data[].message'   # on "failed"
+# Older lines: ?cursor=<meta.nextCursor> (with the same filters) until meta.nextCursor is null.
 # The whole build log as a file: a signed download link (5 minutes), fetched without credentials.
 curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url' | xargs curl -s -o build.log
 
@@ -419,12 +420,17 @@ drop reconnect with `Last-Event-ID: <last id>` and nothing is missed or repeated
 Every log read and stream (apps, agents, runs) takes two filters the platform applies:
 `since`, an RFC 3339 time or a duration back from now (`10m`, `1h30m`, `2d`), and `q`, the
 lines holding a text in any case (plain text, not a pattern; at most 500 characters; a run's
-line matches in its message or metadata). With `q`, `lines` counts the matching lines. A
-stream applies `q` on every connection: send it again when reconnecting. A value it cannot
-read is `400`.
+line matches in its message or metadata). With `q`, the count (`lines`, or a page's `limit`
+and `total`) is of the matching lines. A stream applies `q` on every connection: send it again
+when reconnecting. A value it cannot read is `400`.
+
+App, add-on, build and agent logs are cursor pages: `limit` (default 50, max 200) lines from
+the newest, oldest first within the page, with `meta.total` and `meta.nextCursor`; pass it as
+`cursor` (same filters, or none) for the lines before, until it is null at the first line. A
+cursor of a log that has since restarted or been replaced is `409`: read again without one.
 
 ```bash
-curl -s "${auth[@]}" "$BASE/apps/$APP_ID/logs?since=10m&q=error&lines=200" | jq -r '.data[].message'
+curl -s "${auth[@]}" "$BASE/apps/$APP_ID/logs?since=10m&q=error&limit=200" | jq -r '.data[].message, .meta.nextCursor'
 ```
 
 An environment variable's name (create, `PATCH`, `PUT …/env`, a marketplace deploy) is letters,
