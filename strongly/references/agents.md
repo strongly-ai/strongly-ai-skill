@@ -138,8 +138,13 @@ connection fields (`fields[]`: `key`, `label`, `type`, `required`, `default`,
 `connectors: [{ tileId, nodeType, addOnType, label, category, config }]` with
 `config` keyed by its fields. A connector listed with `unavailable` cannot be
 given now (its node is not in the node catalog): say why and do not send it; sent
-anyway, it is refused. A field of type `custom` (a Google OAuth authorization)
-can only be completed in the web builder.
+anyway, it is refused. A field of type `custom` with `customType: oauth-connect`
+(a node's Connect field: the user approves access in the vendor's own window, for
+Google, Microsoft, HubSpot, Salesforce, Jira and the other OAuth vendors, through
+the install's connection app) can only be completed in the web builder or the
+workflow node's configuration; a vendor whose app the administrator has not set
+up says so there. Fields of type `password` (an API key or token of a key-based
+vendor) are sent in `config` and stored encrypted.
 
 ### 2b. Promote an existing workflow
 
