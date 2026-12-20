@@ -291,12 +291,19 @@ model sets it to that limit), `responseFormat`,
 `builtInTools` (`tasks` cannot be disabled while the agent or a clone of it has an open or
 fired task: `409 invalid-state`; complete or delete them first), `knowledgeBaseIds`, and the runtime: `onDemandMode` `always-on` (it
 stays running) or `on-demand` (it sleeps after `idleTimeoutSeconds`, at least 60,
-without a message and wakes on the next message, a scheduled task, or its user
-signing in, so it is usually warm by their first question). Unchosen, an agent runs
-always on and the clone an app gives each user runs on demand (`onDemandModeChosen`
-in the config says whether one was chosen); a base's clones follow it. The config
-also carries `status` (`running`, `starting`, `idle` while asleep, `error` with
-`statusError`, `stopped`) and `wakeError` (why a wake at sign-in failed). The workflow-level `name` / `description` /
+without work, and wakes ONLY for a chat message, an answer to a run waiting on its
+person (approve, reject or cancel), or a due heartbeat or scheduled task). Signing
+in, opening an app, page loads, platform updates, redeploys and resizes never wake
+it; a redeploy or resize of a sleeping agent applies at its next wake. The first
+chat after a sleep streams `thread.run.waiting_for_pod` ("starting up"), then
+`thread.run.pod_ready`, then the answer (a failure is an `error` event). There is no deadline: a slow cold start (a new node or
+new images, can be minutes) still answers; the run fails only when the agent can
+never start (it keeps crashing, its image cannot be pulled, it cannot be scheduled),
+and the error names why. A running run is never stopped for being idle. Unchosen,
+an agent runs always on and the clone an app gives each user runs on demand
+(`onDemandModeChosen` in the config says whether one was chosen; a chosen mode is
+kept); a base's clones follow it. The config also carries `status` (`running`,
+`starting`, `idle` while asleep, `error` with `statusError`, `stopped`). The workflow-level `name` / `description` /
 `nodes` / `connections` and the agent's `timezone` are `PATCH /agents/:id`. **Edits to the operating prompt's text and the session policy
 apply live; every other change, including switching to a different operating
 prompt, needs a redeploy** (section 6) to take effect on a running agent.
@@ -717,7 +724,8 @@ To apply the change to a live agent, restart it:
 - **Already running:** `POST /agents/:id/redeploy` (restarts it in place so
   pending brain-config and model changes take effect: a rolling restart, the
   agent keeps answering until the restarted agent is ready). Redeploy is a NO-OP
-  on a draft or stopped agent.
+  on a draft or stopped agent; an on-demand agent asleep (`idle`) stays asleep and
+  takes the change at its next wake (do not start it just to apply a change).
 - **Draft or stopped:** `POST /agents/:id/start`.
 
 After either, poll `GET /agents/:id/status` back to `healthy` (section 4).
