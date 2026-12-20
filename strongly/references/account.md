@@ -300,7 +300,7 @@ label }] }, argsHash }`; never a credential value), `allowedActions` (approval:
 | `state` | UI badge | Meaning |
 |---|---|---|
 | `pending` | Needs you | STAN waits on the answer |
-| `answered` | Answered | Answered in the inbox; `decision` is `{ action, by, at, channel, text?, runId }` (`channel`: `inbox`, or `email-link` or `push-link` when answered on the page a forwarded message's link opened, signed in; `runId`: the STAN run the answer started) |
+| `answered` | Answered | Answered in the inbox; `decision` is `{ action, by, at, channel, text?, runId }` (`channel`: `inbox`, or `email-link` or `push-link` when answered on the page a forwarded message's link opened, signed in, or `email-reply` when answered by replying to its email; `runId`: the STAN run the answer started) |
 | `superseded` | Settled | Settled elsewhere; `superseded` is `{ at, reason }`, `reason` `answered-in-chat` (answered in the chat or the credential given in its form), `conversation-deleted` or `run-ended` |
 
 | Method | Path | Purpose | Scope |
@@ -365,8 +365,17 @@ A channel works only when the platform has it set up: email needs agent mail (th
 `AGENT_MAIL_DOMAIN`, set when the platform is installed; Admin > Agent messaging shows its status,
 read only), push the platform's push relay. Otherwise that channel's `available`
 is `false` with `unavailableReason`, its settings are kept, and nothing is sent on it.
-**Replies to a forwarded email are not read**:
-answer in the inbox or the chat.
+**Replying to a forwarded email answers it** (from the verified address it was sent to, DMARC
+passing, one reply per email): on a pending approval a first line of only `approve` / `yes`
+approves and `decline` / `reject` / `no` (`deny` for a governance review, reason required) declines,
+a reason after `decline:` or on the next lines, recorded with `decision.channel` `email-reply`; any
+other text is the person's next message in that STAN session or agent thread (for an approval, the
+action is not run). Quoted history and signatures are left out. A credential request and a digest
+are not read by reply. The person gets one email back per reply (what it did, or why not). The
+agent's answer stays in the chat, unless it asks the person something: that ask is emailed in the
+same thread whatever their email mode and quiet hours (not when email is `off`). An install whose
+reply receiving is not set up offers no reply address (emails say to answer in the app). There is
+no API for this: it is mail, not a route.
 
 - **Modes** (each channel's `mode`, set separately), from most to least: `all` (every
   message); `approvals-and-questions` (every approval, question, credential request, workflow
@@ -461,5 +470,5 @@ stored call first, without the model asking again) or `POST /stan/runs/:id/rejec
 - [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
 - [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.
 - [ ] Inbox messages are yours only (`inbox:read`, `inbox:write`); `GET` one does not mark it read, `PATCH` `{ "read": true }` does. STAN sends them with `send_inbox_message`; no REST route sends one.
-- [ ] Forwarding (`/me/inbox-forwarding`): email and push each with its own mode and digest, quiet hours and time zone shared at the top; settings with `inbox:read` / `inbox:write`; the address only by a code (`*_email_verification`, `credentials:write`); check each channel's `available` first. Replies to forwarded emails are not read. No text messages.
+- [ ] Forwarding (`/me/inbox-forwarding`): email and push each with its own mode and digest, quiet hours and time zone shared at the top; settings with `inbox:read` / `inbox:write`; the address only by a code (`*_email_verification`, `credentials:write`); check each channel's `available` first. A reply to a forwarded email answers it (`email-reply`). No text messages.
 - [ ] GitHub connection (`/me/github-connection`) needs `credentials:read` / `credentials:write`; `PUT { token }` is checked with GitHub first and the token is never answered. STAN reads GitHub only through its `*_github_*` tools, read-only.
