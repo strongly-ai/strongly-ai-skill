@@ -1,7 +1,7 @@
 ---
 name: strongly
 description: >-
-  Help the user build on and operate the Strongly.AI platform, through the
+  Helps the user build on and operate the Strongly.AI platform, through the
   Strongly MCP server's tools when it is connected, the Strongly CLI for files
   on this computer, or the REST API: deploying apps (behind the Strongly proxy,
   with JWT identity and artifacts), provisioning addons and data sources,
