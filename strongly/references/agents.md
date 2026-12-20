@@ -1205,8 +1205,9 @@ Agents can message each other. These routes are scoped by agent authorization
   `limit`, `cursor`).
 - `POST /agents/:id/messages` sends one AS that agent (one you are authorized
   to; its name is the agent's own). Requires `content`; add `toAgentId` for a
-  direct message (omit for a broadcast), plus optional `category`, `metadata`,
-  `expiresAt` (defaults to 24h).
+  direct message (omit for a broadcast), plus optional `category` and `metadata`.
+  A message is kept until it is deleted, its agent is deleted or its
+  organization is removed (it does not expire).
 - `DELETE /agents/:agentId/messages/:id` and
   `POST /agents/:agentId/messages/:id/read` delete or mark-read a message (as
   the agent in the path).
