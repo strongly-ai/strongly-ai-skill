@@ -198,22 +198,27 @@ scaled to zero**, so **poll status before you rely on it** (Golden Rule 3).
 # Deploy (build image + run pod). Instance type comes from the body or the
 # model/template's recommendedInstance; there is no silent default.
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gateway/models/$ID/deploy" \
-  -d '{"instance_type":"g5.xlarge","gpu":1,"replicas":1}' | jq '.data.status'
+  -d '{"instanceType":"g5.xlarge","gpu":1,"replicas":1}' | jq '.data.status'
 
 # Poll until it is serving. For self-hosted this queries the live deployment.
 curl -s "${auth[@]}" "$BASE/ai-gateway/models/$ID/status" | jq '.data'   # -> status: deploying -> active
 ```
 
-**Always-on vs on-demand** (chosen at deploy):
+**Always-on, on-demand or scheduled** (chosen at create or deploy, changed
+later with `PATCH /ai-gateway/models/:id` `schedulingMode`):
 
 - **Always-on** (default): replicas stay up, no cold start, runs 24/7. For
   steady or latency-sensitive traffic. Add `autoscaling`
   (`{ enabled, minReplicas, maxReplicas, cpuThreshold }`) for variable load.
-- **On-demand**: set `auto_shutdown_minutes` > 0. The pod scales to zero after
+- **On-demand**: set `autoShutdownMinutes` > 0. The pod scales to zero after
   that idle window and **wakes on the next inference call with a cold start**.
   Best for bursty or occasional use (for example a model only called inside
-  workflow runs). `auto_shutdown_minutes` and `autoscaling` are mutually
+  workflow runs). `autoShutdownMinutes` and `autoscaling` are mutually
   exclusive.
+- **Scheduled**: `scheduleRules`, each `{ id, action: "start" | "stop",
+  dayOfWeek: [0-6] (0 = Sunday), time: "HH:MM", timezone }` (IANA), with at
+  least one start and one stop; the model runs only inside those windows. Not
+  combinable with `autoShutdownMinutes`.
 
 For an on-demand model that has scaled to zero, either let the first inference
 call wake it (that call pays the cold start) or `POST /ai-gateway/models/:id/start` and
@@ -222,7 +227,7 @@ poll `/status` until `active` first. Third-party models have no pod: `deploy`/
 
 | Method / path | Does | Scope |
 |---|---|---|
-| `POST /ai-gateway/models/:id/deploy` | Deploy self-hosted (build+run) or activate third-party. Body: `instance_type` (required for a custom model with no catalog entry; its GPU must be a type `GET /compute/gpu-options` lists, else 400), `port`, `replicas`, `volume_size` (its disk; default the model's defaults, else its catalog entry's; a custom model with neither must give it or the deploy is refused 400 naming `resources.disk`; a GPU model needs `gpu_type` or a GPU `instance_type`), `gpu`, `cpu`, `memory`, `auto_shutdown_minutes`, `autoscaling`, `env_vars`, `useSpot` (spot capacity) with `spotFallback` (default true: on-demand when no spot is available; false waits for spot). Every field left out comes from the catalog entry: its `recommendedInstance` (the smallest GPU it runs on; pinned), GPU count and type, and disk. A `gpuType` the instance does not carry unpins it and must be one `GET /compute/gpu-options` lists, else 400. A model with no `cpu`/`memory` (GPU or CPU; no catalog entry sets a fixed CPU or memory) gets the live room of its `instance_type` (a CPU catalog model's `t3.medium`/`t3.large`) or else of the smallest machine with its GPU; a size above the largest such machine's room (`GET /compute/pools`, `ai` pool `allowedSizes`) is refused 400 naming it. On a model already deployed it only applies scaling, replicas, spot and env vars and starts it: another `instanceType`, or any `dockerfile`/`gpu`/`gpuType`/`cpu`/`memory`/`volumeSize`, is refused 400 (resize with `PATCH /ai-gateway/models/:id/resources`; newer catalog version with `POST .../upgrade`) | `ai-gateway:write` |
+| `POST /ai-gateway/models/:id/deploy` | Deploy self-hosted (build+run) or activate third-party. Body: `instanceType` (required for a custom model with no catalog entry; its GPU must be a type `GET /compute/gpu-options` lists, else 400), `port`, `replicas`, `volumeSize` (its disk; default the model's defaults, else its catalog entry's; a custom model with neither must give it or the deploy is refused 400 naming `resources.disk`; a GPU model needs `gpuType` or a GPU `instanceType`), `gpu`, `cpu`, `memory`, `autoShutdownMinutes`, `scheduleRules`, `autoscaling`, `envVars`, `useSpot` (spot capacity) with `spotFallback` (default true: on-demand when no spot is available; false waits for spot). Every field left out comes from the catalog entry: its `recommendedInstance` (the smallest GPU it runs on; pinned), GPU count and type, and disk. A `gpuType` is checked against the instance, never a setting of its own: one the instance does not carry is refused 400 naming `instanceType` (pass the instance that carries it). A model with no `cpu`/`memory` (GPU or CPU; no catalog entry sets a fixed CPU or memory) gets the live room of its `instanceType` (a CPU catalog model's `t3.medium`/`t3.large`) or else of the smallest machine with its GPU; a size above the largest such machine's room (`GET /compute/pools`, `ai` pool `allowedSizes`) is refused 400 naming it. On a model already deployed it only applies scaling, replicas, spot and env vars and starts it: another `instanceType`, or any `dockerfile`/`gpu`/`gpuType`/`cpu`/`memory`/`volumeSize`, is refused 400 (resize with `PATCH /ai-gateway/models/:id/resources`; newer catalog version with `POST .../upgrade`) | `ai-gateway:write` |
 | `PATCH /ai-gateway/models/:id/resources` | Change a deployed self-hosted model in place: `cpu`, `memory`, `disk`, `gpu`, and/or `useSpot` + `spotFallback` (moves it on or off spot); it restarts, never redeploys; a size above its machine's room is refused 400 naming the largest | `ai-gateway:write` |
 | `POST /ai-gateway/models/:id/start` | Start a stopped model | `ai-gateway:write` |
 | `POST /ai-gateway/models/:id/stop` | Stop self-hosted pod / deactivate third-party | `ai-gateway:write` |

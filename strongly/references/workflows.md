@@ -745,7 +745,7 @@ curl -s -X DELETE "${auth[@]}" "$BASE/streaming-sessions/$SID"
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/streaming-workflows` · `/streaming-workflows/:id` | List / get streaming workflows |
-| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpu_type`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idle_timeout_seconds` 60-86400, `max_session_duration_seconds` 300-604800, `max_concurrent_sessions` 1-10000, `autoscaling` `{enabled, min_replicas 0-20, max_replicas 1-50, target_sessions_per_pod 1-100, scale_down_cooldown_seconds 60-900}`; omitted settings keep the previous deploy's) |
+| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpuType`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idleTimeoutSeconds` 60-86400, `maxSessionDurationSeconds` 300-604800, `maxConcurrentSessions` 1-10000, `autoscaling` `{enabled, minReplicas 0-20, maxReplicas 1-50, targetSessionsPerPod 1-100, scaleDownCooldownSeconds 60-900}`; omitted settings keep the previous deploy's) |
 | POST | `/streaming-workflows/:id/undeploy` | Tear down; return to draft |
 | GET | `/streaming-workflows/:id/deployments` · `/sessions` | Deployments (`status` deploying / deployed / undeploying / undeployed / failed; `ephemeral: true` rows are builder test workers) / sessions for a workflow |
 | POST | `/streaming-sessions` | Start a session (`workflowId` required, `mode` production / draft); returns `sessionId`, `wsUrl`, `wsToken` (and `publicWsUrl` when called from inside the platform) |
