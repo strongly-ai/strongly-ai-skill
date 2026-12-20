@@ -219,11 +219,8 @@ Deploy body fields, from the route:
 
 - **`autoShutdownMinutes`**: `> 0` deploys on-demand (replicas start at 0, the pod
   wakes on the first inference request and scales back to zero after this idle
-  window; the first request waits until it is ready, with no deadline). `0` means always-on.
-- **`schedulingMode`**: `always_on`, `on_demand` or `scheduled`. A deployment with no mode
-  set is written `on_demand` with the default `autoShutdownMinutes` on installs whose
-  scale-to-zero default is on (Strongly Cloud), and always-on elsewhere. Send
-  `always_on` for a model that must never cold-start.
+  window). `0` or omitted means always-on.
+- **`schedulingMode`**: `always_on`, `on_demand` or `scheduled`.
 - **`scheduleRules`** (with `scheduled`): `[{ id, action: "start" | "stop", dayOfWeek: [0-6] (0 = Sunday),
   time: "HH:MM", timezone: IANA name }]`, at least one start and one stop. The platform starts the
   model at each start time and stops it at each stop time, on the listed days.

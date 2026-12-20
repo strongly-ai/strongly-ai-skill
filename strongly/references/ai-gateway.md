@@ -206,20 +206,14 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/models/$ID/status" | jq '.data'   # -> st
 
 **Always-on vs on-demand** (chosen at deploy):
 
-- **Always-on**: replicas stay up, no cold start, runs 24/7. For
+- **Always-on** (default): replicas stay up, no cold start, runs 24/7. For
   steady or latency-sensitive traffic. Add `autoscaling`
   (`{ enabled, minReplicas, maxReplicas, cpuThreshold }`) for variable load.
 - **On-demand**: set `auto_shutdown_minutes` > 0. The pod scales to zero after
-  that idle window and **wakes on the next inference call with a cold start**
-  (the call waits until the model is ready, with no deadline).
+  that idle window and **wakes on the next inference call with a cold start**.
   Best for bursty or occasional use (for example a model only called inside
   workflow runs). `auto_shutdown_minutes` and `autoscaling` are mutually
   exclusive.
-
-The default: a self-hosted deployment with no scheduling mode set is written
-on-demand with the default shutdown minutes on installs whose scale-to-zero default
-is on (Strongly Cloud), and always-on elsewhere. Set `scheduling_mode: always_on` (or
-`auto_shutdown_minutes: 0`) for a model that must never cold-start.
 
 For an on-demand model that has scaled to zero, either let the first inference
 call wake it (that call pays the cold start) or `POST /ai-gateway/models/:id/start` and

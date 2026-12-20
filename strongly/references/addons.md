@@ -181,7 +181,7 @@ turn on the owner connection only where it runs migrations (section 13).
 ## 8. Update and scale
 
 ```bash
-# Change label, description, resources (cpu, memory, disk) or addonPolicy (section 10). Send only the fields you want to change.
+# Change label, description, or resources (cpu, memory, disk). Send only the fields you want to change.
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"cpu":"1","memory":"2Gi","disk":"25Gi"}' \
   "$BASE/addons/$ADDON_ID" | jq '.data'
@@ -267,26 +267,6 @@ from each listed day). `daysOfWeek` uses 1 = Monday through 7 = Sunday.
 England and Wales), or `none`. The GET response's `lastStartAt` / `lastStopAt`
 are what the platform did, not settings. Outside the window the addon is
 stopped, so anything depending on it should tolerate the downtime.
-
-### On-demand add-ons (sleep with the workloads that use them)
-
-`addonPolicy` on `POST /addons` or `PATCH /addons/:id` is `{ "type": "on-demand" }` or
-`{ "type": "always-on" }` (absent = always on). An on-demand add-on sleeps once every
-workload that selected it (apps, workspaces, jobs, workflows whose nodes use it, agents)
-is asleep and no backup is running. Each of those workloads wakes its selected add-ons
-first, and waits until they are ready, before it starts, so nothing connects to a
-sleeping database. An add-on with an external endpoint, or that no workload has
-selected, is never put to sleep this way: use a schedule (above) or start/stop. A
-schedule works with either policy.
-
-On installs whose scale-to-zero default is on (Strongly Cloud) a new add-on is created
-on-demand unless `addonPolicy` is sent; existing add-ons keep their setting. Send
-`{ "type": "always-on" }` for an add-on that something outside the platform reaches.
-
-```bash
-curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"addonPolicy":{"type":"on-demand"}}' "$BASE/addons/$ADDON_ID" | jq '.data.addonPolicy'
-```
 
 ---
 
@@ -420,9 +400,9 @@ const pool = new pg.Pool({ host: c.host, port: c.port, database: c.database,
 | GET | `/addon-types` | List the managed types you can create, with what each is best for | `addons:read` |
 | GET | `/addons` | List existing addons (`q`, `type`, `status`, `limit`, `cursor`) | `addons:read` |
 | GET | `/addons/stats` | The list's counts with its filters: `{ total, byStatus[{status, total}], byType[{type, total}] }` (`requested`: deploy not yet accepted), most first, not a page | `addons:read` |
-| POST | `/addons` | Create an addon (`label`, `type`, `cpu`, `memory`, `disk`, `description?`, `addonPolicy?`) | `addons:write` |
+| POST | `/addons` | Create an addon (`label`, `type`, `cpu`, `memory`, `disk`, `description?`) | `addons:write` |
 | GET | `/addons/:id` | Get one addon's stored config | `addons:read` |
-| PATCH | `/addons/:id` | Update label / description / resources / `addonPolicy` / `tlsEnabled`, `requireTls` (postgres, off by default) | `addons:write` |
+| PATCH | `/addons/:id` | Update label / description / resources / `tlsEnabled`, `requireTls` (postgres, off by default) | `addons:write` |
 | DELETE | `/addons/:id` | Delete the addon and its K8s resources | `addons:write` |
 | POST | `/addons/:id/start` | Start a stopped addon | `addons:deploy` |
 | POST | `/addons/:id/stop` | Stop a running addon (keeps data) | `addons:deploy` |
