@@ -227,8 +227,9 @@ Streaming Workflows guide). Sessions are long-lived, so you deploy once then ope
 sessions against the deployment:
 
 ```python
-client.streaming.deploy(workflow_id="wf-voice-agent", idle_timeout_seconds=300,
-                        max_session_duration_seconds=3600)
+# No idle end or session length cap unless you set one
+# (idle_timeout_seconds, max_session_duration_seconds).
+client.streaming.deploy(workflow_id="wf-voice-agent")
 
 session = client.streaming.start_session(
     workflow_id="wf-voice-agent",
