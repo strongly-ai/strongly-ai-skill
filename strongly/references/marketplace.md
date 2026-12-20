@@ -11,8 +11,7 @@ that you install into your account rather than deploy as an app; see §6.
 Read this when the task is: browsing/searching the catalog, inspecting an
 offering before install, **deploying an offering and polling it to done**,
 listing what the user already deployed, reporting metered **usage** from a
-running offering, managing an organization's **offering subscription** (admin), or
-installing/managing a **plugin**.
+running offering, or installing/managing a **plugin**.
 
 > The catalog calls each listing a "marketplace item"; the usage API calls the
 > same thing an "offering" (its `offeringId` is the app's `appName`). They are
@@ -24,8 +23,7 @@ to `$HOST/api/v1`; inside Strongly the bearer is auto-injected at
 `$STRONGLY_API_URL/api/v1`. Below, `$BASE` is whichever applies, and
 `auth=(-H "X-API-Key: $STRONGLY_API_KEY")` outside Strongly. Read scopes are
 `marketplace:read`; deploy and plugin install/change/uninstall
-need `marketplace:deploy`; the listing-management and subscription routes
-need `marketplace:admin`. Usage events are the exception: only the offering's own
+need `marketplace:deploy`. Usage events are the exception: only the offering's own
 deployed app records them, through its platform connection (§5), never with an
 API key.
 
@@ -333,49 +331,7 @@ is a **409** (`invalid-state`): turn off paid access on each app first.
 
 ---
 
-## 7. Manage listings (admin only)
-
-Creating/editing catalog listings is `marketplace:admin`. Create requires
-`name`, `description`, `vendor`, `type` (`app` or `agent`), `vertical`.
-
-| Method | Path | Scope | Purpose |
-|---|---|---|---|
-| POST | `/marketplace/items` | `marketplace:admin` | Create a listing |
-| PATCH | `/marketplace/items/:id` | `marketplace:admin` | Update a listing |
-| DELETE | `/marketplace/items/:id` | `marketplace:admin` | Delete a listing |
-
-### Offering subscriptions (admin only)
-
-An organization created as an offering customer (billing mode `offering`, with a billing
-email) pays for an offering through a subscription on a plan of the offering's billing
-config. Nothing here carries money; cost is shown only in FinOps.
-
-| Method | Path | Scope | Purpose |
-|---|---|---|---|
-| GET | `/marketplace/subscriptions` | `marketplace:admin` | List (`organizationId`, `offeringId`, `status`, `limit`, `cursor`), newest first |
-| POST | `/marketplace/subscriptions` | `marketplace:admin` | Create: `organizationId`, `offeringId`, `planName`, `activateImmediately`, `successUrl`, `cancelUrl`; 201 with `checkoutUrl` for the billing contact |
-| GET | `/marketplace/subscriptions/:id` | `marketplace:admin` | One subscription |
-| PATCH | `/marketplace/subscriptions/:id` | `marketplace:admin` | Change its plan: `{ "planName" }` (the one field that changes) |
-| POST | `/marketplace/subscriptions/:id/cancel` | `marketplace:admin` | `{ "atPeriodEnd": true }` ends it with its billing period; `false` cancels now and pauses the organization's apps (data kept) |
-
-```bash
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"organizationId":"'"$ORG_ID"'","offeringId":"caliber","planName":"base",
-       "activateImmediately":false,"successUrl":"https://example.com/paid",
-       "cancelUrl":"https://example.com/back"}' \
-  "$BASE/marketplace/subscriptions" | jq '.data.checkoutUrl'
-```
-
-A subscription's `status` is `active`, `grace` (a payment failed; usable for `graceDays`),
-`suspended` (not usable; also a new one waiting for its first payment) or `canceled`.
-Refusals: billing off (409 `billing-disabled`), the organization not an offering customer
-or without a billing email (409), a second live subscription to the offering (409), a plan
-the billing config does not have (400, naming its plans), Stripe refusing a request (502
-with Stripe's reason), period-end cancel of a subscription whose checkout is pending (409).
-
----
-
-## 8. An offering's deploy wizard (`deploy.json`)
+## 7. An offering's deploy wizard (`deploy.json`)
 
 A marketplace offering ships a `deploy.json` beside its code: the deploy **wizard**
 the marketplace shows (its steps, who can reach the app, resource choices, the

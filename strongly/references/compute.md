@@ -547,7 +547,7 @@ The cleanest path is to declare the addon id when you build, so the first deploy
 already has it and there is no second round trip: for a bundle you build yourself,
 `POST $BASE/apps/import` with `metadata={"addons":["<id>"]}` (`references/apps.md`
 section 4); for a marketplace-style app whose users pick the database in the deploy
-wizard, declare it in `deploy.json` `addons[]` (`references/marketplace.md` section 8). The
+wizard, declare it in `deploy.json` `addons[]` (`references/marketplace.md` section 7). The
 code-session `deploy` builds from code alone and takes no addon list, which is why a
 DB attached to a session-deployed app needs the connect-then-redeploy step above.
 

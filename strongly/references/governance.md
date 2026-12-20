@@ -199,11 +199,6 @@ curl -s "${auth[@]}" "$BASE/governance/reviews/pending" | jq '.data'
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"decision":"approved","comments":"LGTM"}' \
   "$BASE/governance/reviews/$SUB_ID/approve" | jq '.data'
-
-# Admin only: waive a gate with a reason (reason is required)
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"reason":"Accepted risk, signed off by CISO"}' \
-  "$BASE/governance/reviews/$SUB_ID/waive" | jq '.data'
 ```
 
 An archived user reviews nothing and requests nothing. Archiving a user withdraws
@@ -242,7 +237,6 @@ curl -s "${auth[@]}" \
 | `POST /governance/solutions/:id/recompute` | `governance:write` | Recompute the solution's status |
 | `GET /governance/reviews/pending` | `governance:read` | Gates awaiting the caller's approval |
 | `POST /governance/reviews/:id/approve` | `governance:write` | Approve, deny, or conditionally approve (body: `decision`, `comments`) |
-| `POST /governance/reviews/:id/waive` | `governance:write` | Admin-only waive (body: `reason`) |
 | `GET /governance/enforcement/check` | `governance:read` | Can a resource deploy? (query: `resourceType`, `resourceId`) |
 
 ---
@@ -322,7 +316,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/guardrails/statistics" | jq '.data'
 - [ ] Agent action rules: each names at least one effect or tool; reviewers named when an approver or outcome is `reviewers`; the policy published and added to a solution with the agents. No policy = no checks.
 - [ ] `applicableResourceTypes` values drawn from `GET /governance/resource-types`.
 - [ ] Solution flow in order: create, read `requirements`, `submit` each gate, review, `recompute`.
-- [ ] `decision` is one of `approved`, `denied`, `conditional`; `waive` needs a `reason` and is admin-only.
+- [ ] `decision` is one of `approved`, `denied`, `conditional`.
 - [ ] Deploy gating read from `GET /governance/enforcement/check` (both `resourceType` and `resourceId`), not assumed.
 - [ ] Evidence streamed to a file; caller has read access to the owning solution.
 - [ ] Guardrail `PUT` sends the full desired state (`enabled`, `rules`); rule templates come from `GET /ai-gateway/guardrails/templates`; dry-run with `POST /ai-gateway/models/:id/guardrails/test` before turning them on. See `references/ai-gateway.md` for enforcement at inference.
