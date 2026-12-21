@@ -564,7 +564,7 @@ curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/users/invitations/$INVITATION_I
 curl -s -X DELETE "${auth[@]}" "$BASE/apps/$APP_ID/users/invitations/$INVITATION_ID"       # 204, revoked; its link stops working
 
 # Usage (the platform's own count of proxied requests; range 7d | 30d | 90d)
-curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics?range=30d"          # summary, per day, session lengths, starts by weekday/hour
+curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics?range=30d"          # summary, per day, session lengths, starts by weekday/hour, traffic (requests by status class, serverErrorRate, latencyP50Ms/P95Ms per day)
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics/users?range=30d&sort=-minutes&limit=50"  # who used it: sessions, minutes, requests, lastSeen
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID?include=analytics&range=30d"  # detail with the summary
 ```
