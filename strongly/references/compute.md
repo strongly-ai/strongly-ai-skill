@@ -190,7 +190,9 @@ what it may start (`instanceSizes`, `instanceCategories`, `capacityTypes`), `all
 (every machine type with `maxCpu`, `maxMemoryGib`, `maxDiskGib` and `maxGpus`: the most one
 workload can be given on it) and `capacity` (`nodes`, `spotNodes`, `allocatable`,
 what your organization's workloads `requested`, and your workloads `pending` a machine with
-the scheduler's reasons). Use it to confirm machines scaled down or why a workload waits. A
+the scheduler's reasons). On a multi-tenant install anyone but a platform admin gets no `nodes`,
+`spotNodes` or `allocatable`, and the reasons carry no node counts (they move with other
+organizations' load). Use it to confirm machines scaled down or why a workload waits. A
 workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
 on spot).
 
