@@ -394,6 +394,17 @@ const pool = new pg.Pool({ host: c.host, port: c.port, database: c.database,
   user: s.auth.credentials.username, password: s.auth.credentials.password, ssl });
 ```
 
+A client the platform does not configure (a data source to the add-on, a
+desktop SQL tool) verifies the server with the add-on's CA certificate:
+`GET /addons/:id/ca-certificate` answers `{ caCertificate }` (PEM, public, never
+a key) to anyone who may read the add-on, `409` when it does not serve TLS; the
+add-on's page shows it with a copy button. A data source takes it as `sslCa`
+with `ssl: true` and the add-on's internal host (a name on its certificate):
+
+```bash
+CA=$(curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/ca-certificate" | jq -r '.data.caCertificate')
+```
+
 ---
 
 ## 14. Ask the data (read-only)
@@ -430,6 +441,7 @@ curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/table-profile?table=orders"  # coun
 | POST | `/addons/:id/recover` | Re-deploy a failed/errored addon | `addons:deploy` |
 | GET | `/addons/:id/status` | Live K8s pod state / readiness (poll this) | `addons:read` |
 | GET | `/addons/:id/credentials` | Decrypted host/port/user/password/connection string | `addons:read` |
+| GET | `/addons/:id/ca-certificate` | A TLS-serving PostgreSQL add-on's CA certificate (`caCertificate`, PEM; 409 without TLS) | `addons:read` |
 | GET | `/addons/:id/metrics` | Current CPU / memory / disk usage | `addons:read` |
 | GET | `/addons/:id/time-series` | CPU and memory over time from hourly records (`cpuCores`, `cpuCoresPeak`, `cpuRequestCores`, `memoryBytes`, `memoryBytesPeak`, `memoryRequestBytes`, `runningMinutes`; null where it did not run); `window` `24h` (hourly points) or `7d`/`30d` (daily UTC points, the default `30d`); answers `{window, granularity, start, end, points[{timestamp, …}]}`, every bucket a point, a quiet one zero | `addons:read` |
 | GET | `/addons/:id/logs` | Container logs (`lines`, `since`, `container`) | `addons:read` |

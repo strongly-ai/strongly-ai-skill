@@ -85,7 +85,10 @@ server certificate no public authority signed) and `sslCert` / `sslKey` (a clien
 key). They are stored encrypted and never returned by list or get. A certificate that cannot be
 verified answers `400 certificate-unverified` (the test: its `message`), saying to add the CA in
 `sslCa`, that the CA given did not sign it, or that the server's certificate is expired or for
-another host: ask the user for the CA PEM; never turn verification off.
+another host: ask the user for the CA PEM; never turn verification off. A data source to a
+platform PostgreSQL add-on serving TLS uses the add-on's CA: `GET /addons/:id/ca-certificate`
+(`caCertificate`; Python SDK `client.addons.ca_certificate(addon_id)`) into `sslCa`, with the
+add-on's internal host (see `references/addons.md` section 13).
 
 ---
 

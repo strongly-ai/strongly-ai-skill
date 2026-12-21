@@ -364,6 +364,7 @@ addon = client.addons.create(label="my-postgres", type="postgresql",
                              cpu="500m", memory="1Gi", disk="10Gi")
 client.addons.start(addon.id)
 creds = client.addons.credentials(addon.id)  # host, port, database
+ca = client.addons.ca_certificate(addon.id).ca_certificate  # TLS add-on's CA PEM, a data source's sslCa
 
 # Data sources (connect external stores)
 ds = client.datasources.create(name="prod-warehouse", label="Prod warehouse", type="postgres",
