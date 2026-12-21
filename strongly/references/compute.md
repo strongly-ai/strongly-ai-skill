@@ -483,7 +483,7 @@ person's own.
 | `POST /code-sessions/:id/login` | `code-sessions:write` | Sign the session's coding agent in (Claude Code or Codex). Returns `{ state, authUrl, userCode, message }`: `url` (relay `authUrl` verbatim, and Codex's one-time `userCode`), `authenticated`, `pending` (call again) or `starting` (workspace still starting). |
 | `POST /code-sessions/:id/login-codes` | `code-sessions:write` | Submit the `code` the user pasted from the auth page. |
 | `GET /code-sessions/:id/output` | `code-sessions:read` | The interactive terminal's output. Use `afterSeq` for new chunks. |
-| `POST /code-sessions/:id/deploy` | `code-sessions:deploy` | Ship the session's code as its ONE app: the workspace syncs its project volume, the app builds from it and deploys when built (202, the app). The first deploy creates the app; later deploys update the same app. Optional `folderPath` (the folder holding `strongly.manifest.yaml`). 409 while a deploy is starting. See `references/apps.md`. |
+| `POST /code-sessions/:id/deploy` | `code-sessions:deploy` | Ship the session's code as its ONE app: the workspace syncs its project volume, the app builds from it and deploys when built (202, the app). The first deploy creates the app; later deploys update the same app. Optional `folderPath` (the folder holding `strongly.manifest.yaml`). The app's size as `POST /apps` takes it: `environmentId`, or `cpu` + `memory` (`disk` optional), `gpu`/`gpuType`; required on the first deploy (and while the app has none: an app has no default size and never takes the workspace's), else 400; a later deploy may change it (not the GPU). 409 while a deploy is starting. See `references/apps.md`. |
 | `DELETE /code-sessions/:id` | `code-sessions:write` | End the session and stop the workspace. |
 
 ```bash
@@ -537,7 +537,7 @@ with `GET /apps/:id` until its build and rollout ended.
 ### Deploy an app that needs a database (Postgres, etc.)
 
 `POST /code-sessions/:id/deploy` builds the app from the project volume's code ALONE
-(name + description). It does NOT attach any addon, data source, or model, so the
+(name, description and the size the deploy gives). It does NOT attach any addon, data source, or model, so the
 app ships with no database unless you wire one. Do it as an explicit step, in
 order:
 
@@ -576,5 +576,5 @@ DB attached to a session-deployed app needs the connect-then-redeploy step above
 - [ ] A size is the whole workload (helpers come out of it); check `GET /compute/pools` `allowedSizes` (`maxCpu`, `maxMemoryGib`, `maxDiskGib`, `maxGpus`) before a large size, since a bigger one is refused 400.
 - [ ] Pre-warm a pool with a valid `workloadType` and `count` in 1-5.
 - [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume. A project's volume is used only in its own project (a grant lets people work with it there, never elsewhere); a shared volume is usable anywhere (any project's workspaces and jobs, apps, fine-tuning, AutoML, Data Forge) by its owner and the people it is shared with. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and the shared volumes chosen for it (`sharedVolumeIds`) at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a volume kept from a deleted project) on its next start.
-- [ ] Code sessions: give the coding agent each task as one command (`POST /workspaces/:id/execute` with `claude -p` / `codex exec`), run the project's tests the same way until they pass, then deploy via `/code-sessions/:id/deploy` (the same app every time); login uses the user's own account; see `references/apps.md`.
+- [ ] Code sessions: give the coding agent each task as one command (`POST /workspaces/:id/execute` with `claude -p` / `codex exec`), run the project's tests the same way until they pass, then deploy via `/code-sessions/:id/deploy` (the same app every time; the first deploy gives the app's size, `environmentId` or `cpu` + `memory`); login uses the user's own account; see `references/apps.md`.
 - [ ] A code-session deploy wires NO services: to add a database afterwards, add the addon id to the app (`connect/:appId` or `PATCH /apps/:id {addons}`) AND redeploy so `STRONGLY_SERVICES` regenerates; or declare it up front (`/apps/upload` `metadata={"addons":[...]}`, or `deploy.json` for a wizard deploy). The app reads the connection from `STRONGLY_SERVICES`.
