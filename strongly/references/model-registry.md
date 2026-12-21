@@ -351,6 +351,7 @@ curl -s -X DELETE "${auth[@]}" "$BASE/mlops/models/$MODEL_ID"  # delete
 | GET | `/mlops/models/stats` | The list's counts with its filters: `{ total, byDeploymentStatus, byFramework, bySource, byDriftStatus }` (rows `{ <field>, total }`, most first; driftStatus null = never analyzed) |
 | GET | `/mlops/models/:id` | Get one model, full detail |
 | GET | `/mlops/models/:id/status` | Registry-side lifecycle snapshot |
+| GET | `/mlops/models/:id/pod` | What runs a deployed model now: `phase`, `restartCount`, each container's `lastTerminated` `reason` (such as `OOMKilled`) and `pendingReasons`; `404` when it has no worker. Read it when it is stuck deploying or restarts (`model-registry:read`) |
 | PATCH | `/mlops/models/:id` | Update a registered model |
 | DELETE | `/mlops/models/:id` | Delete a registered model |
 | GET | `/mlops/models/:id/versions` | List versions, newest first (`sort` `-version` default, `version`, `createdAt`, `-createdAt`) + which is active |

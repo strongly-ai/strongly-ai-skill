@@ -194,7 +194,8 @@ the scheduler's reasons). On a multi-tenant install anyone but a platform admin 
 `spotNodes` or `allocatable`, and the reasons carry no node counts (they move with other
 organizations' load). Use it to confirm machines scaled down or why a workload waits. What runs
 one resource now: `GET /workspaces/:id/pod`, `/apps/:id/pod`, `/addons/:id/pod`,
-`/ai-gateway/models/:id/pod`, `/jobs/:jobId/executions/:id/pod`. A
+`/ai-gateway/models/:id/pod`, `/mlops/models/:id/pod`, `/avatars/:id/pod`,
+`/workflow-tools/:id/pod`, `/jobs/:jobId/executions/:id/pod`. A
 workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
 on spot).
 

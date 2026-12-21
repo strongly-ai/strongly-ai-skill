@@ -202,6 +202,7 @@ delete is final.
 |---|---|---|---|
 | GET | `/avatars` | List accessible avatars; optional `?name=<exact>` | `avatars:read` |
 | GET | `/avatars/:id` | Get one avatar | `avatars:read` |
+| GET | `/avatars/:id/pod` | What runs it now: `phase`, `restartCount`, each container's `lastTerminated` `reason` and `pendingReasons` (no GPU machine has room, an image problem); `404` when stopped | `avatars:read` |
 | POST | `/avatars` | Create an avatar (`name`, `tier` required) | `avatars:write` |
 | PATCH | `/avatars/:id` | Update mutable fields (owner only) | `avatars:write` |
 | DELETE | `/avatars/:id` | Delete the avatar and release its resources (owner only) | `avatars:write` |
