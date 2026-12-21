@@ -235,6 +235,7 @@ poll `/status` until `active` first. Third-party models have no pod: `deploy`/
 | `POST /ai-gateway/models/:id/restart` | Restart a running self-hosted model (its instances roll); `409` for a third-party model | `ai-gateway:write` |
 | `GET /ai-gateway/models/:id/status` | Live deployment status (self-hosted) or db status (third-party) | `ai-gateway:read` |
 | `GET /ai-gateway/models/:id/logs` | A self-hosted model's log entries (`type`: build, deployment or runtime; `lines`, `since`, `container`); a third-party model is 409 | `ai-gateway:read` |
+| `GET /ai-gateway/models/:id/pod` | What runs a self-hosted model now: `phase`, `restartCount`, each container's `lastTerminated` `reason` (such as `OOMKilled`, out of memory) and `pendingReasons` (no machine has room, an image or mount problem) (such as no GPU machine has room); `404` for a third-party model or when it has no worker. Read it when a model is stuck deploying or restarts | `ai-gateway:read` |
 | `GET /ai-gateway/models/:id/metrics` | Runtime metrics | `ai-gateway:read` |
 
 ---

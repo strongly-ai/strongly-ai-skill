@@ -192,7 +192,9 @@ workload can be given on it) and `capacity` (`nodes`, `spotNodes`, `allocatable`
 what your organization's workloads `requested`, and your workloads `pending` a machine with
 the scheduler's reasons). On a multi-tenant install anyone but a platform admin gets no `nodes`,
 `spotNodes` or `allocatable`, and the reasons carry no node counts (they move with other
-organizations' load). Use it to confirm machines scaled down or why a workload waits. A
+organizations' load). Use it to confirm machines scaled down or why a workload waits. What runs
+one resource now: `GET /workspaces/:id/pod`, `/apps/:id/pod`, `/addons/:id/pod`,
+`/ai-gateway/models/:id/pod`, `/jobs/:jobId/executions/:id/pod`. A
 workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
 on spot).
 

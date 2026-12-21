@@ -434,6 +434,7 @@ curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/table-profile?table=orders"  # coun
 | POST | `/addons/:id/query` | Read-only SQL query on a running PostgreSQL or MySQL add-on, rows a page at a time (`sql`, `limit`, `cursor`) | `addons:read` |
 | GET | `/addons/:id/table-rows` | A table's rows, paged (`table`, `schema`, `limit`, `cursor`) | `addons:read` |
 | GET | `/addons/:id/table-profile` | A table's column profile (`table`, `schema`) | `addons:read` |
+| GET | `/addons/:id/pod` | What runs it now: `phase`, `restartCount`, each container's `lastTerminated` `reason` (such as `OOMKilled`, out of memory) and `pendingReasons` (no machine has room, an image or mount problem); `404` when stopped. Read it when an add-on is stuck starting or restarts | `addons:read` |
 | POST | `/addons/:id/backups` | Trigger an immediate backup | `addons:write` |
 | GET | `/addons/:id/backup-config` | Automated backup settings (`enabled`, `schedule`, `retention`, `lastBackup`, `nextBackup`) | `addons:read` |
 | PUT | `/addons/:id/backup-config` | Configure automated backups (`enabled`, `schedule`, `retention`); answers the settings | `addons:write` |
