@@ -66,6 +66,7 @@ help getting work done on Strongly, whether you are:
 | A/B testing: compare registry models on live traffic | [`ab-testing.md`](strongly/references/ab-testing.md) |
 | Avatars: 3D, portrait, and real-time lip-sync avatars | [`avatars.md`](strongly/references/avatars.md) |
 | Account, org, notifications, Inbox, and GitHub connection | [`account.md`](strongly/references/account.md) |
+| Operate: verify deploys, fix failed builds, watch runs, rightsize, test cases, GitHub pull requests from a workspace | [`operate.md`](strongly/references/operate.md) |
 | Python SDK: the `strongly` package, the same API in Python | [`python-sdk.md`](strongly/references/python-sdk.md) |
 
 ## How it works

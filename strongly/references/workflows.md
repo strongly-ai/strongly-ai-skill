@@ -76,7 +76,9 @@ Wire real connections, not invented ones. List what the user actually has:
 | GET | `/workflow-nodes/services/addons` | Connected addons usable as nodes |
 | GET | `/workflow-nodes/services/models` | AI models the gateway will serve (ranked) |
 | GET | `/workflow-nodes/services/data-source-fields/:id` | Credential fields a datasource type needs |
-| POST · PUT · DELETE | `/workflow-nodes` · `/workflow-nodes/:id` | Register/update/delete a REUSABLE custom node type. For one-off logic inside a single workflow that no catalog node does, use the built-in `code` node instead. |
+| POST | `/workflow-nodes` | Register a REUSABLE custom node type. |
+| PATCH | `/workflow-nodes/:id` | Update a custom node type (only the fields sent change) |
+| DELETE | `/workflow-nodes/:id` | Delete a custom node type. For one-off logic inside a single workflow that no catalog node does, use the built-in `code` node instead. |
 | POST | `/workflow-nodes/:id/duplicate` | Copy an existing node type into a new editable custom node ("copy & edit"), then edit it with `PATCH` |
 
 Data sources, addons, and models come from their own areas

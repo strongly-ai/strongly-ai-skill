@@ -65,8 +65,8 @@ cannot list or change your other keys unless you name these scopes on it.
 | POST | `/me/api-keys/:id/rotate` | Rotate one: a new key with the same name, scopes and expiry; the old one is revoked | `credentials:write` |
 | GET | `/me/app-sign-ins` | The apps signed in as you: each install of the Strongly iPhone app and of a connected app (`_id` = the install, `clientId`, `appId`, `appName`, `deviceName`, `platform`, `signedInAt`, `lastUsedAt`, `expiresAt`); each install has its own credential, so signing in on one never signs out another; browsers are not listed (`limit`, `cursor`) | `credentials:read` |
 | DELETE | `/me/app-sign-ins/:id` | Sign one install out: its key and sessions stop working at once, nothing else; 404 for an install with nothing signed in | `credentials:write` |
-| GET | `/me/github-connection` | Your GitHub connection (the personal access token STAN reads your repositories with, read-only): `{ connected, login, scopes, connectedAt }`; only `{ connected: false }` when not connected; never the token. `scopes` is a classic token's OAuth scopes, empty for a fine-grained token. STAN tool `get_github_connection` | `credentials:read` |
-| PUT | `/me/github-connection` | Connect GitHub or replace the token kept: `{ token }`, checked with GitHub (`GET /user`) first; answers the view above. `400 validation-error` missing, not a token, or GitHub refused it (wrong, expired, revoked); `429` GitHub rate limited the check; `503 backend-unavailable` GitHub unreachable. Fine-grained token: read access to Contents and Metadata; classic: `repo` + `read:org`. Stored encrypted. No STAN tool: a token is never passed through a conversation | `credentials:write` |
+| GET | `/me/github-connection` | Your GitHub connection (the personal access token STAN's read-only GitHub tools use, and your own workspaces get as `GH_TOKEN`): `{ connected, login, scopes, connectedAt }`; only `{ connected: false }` when not connected; never the token. `scopes` is a classic token's OAuth scopes, empty for a fine-grained token. STAN tool `get_github_connection` | `credentials:read` |
+| PUT | `/me/github-connection` | Connect GitHub or replace the token kept: `{ token }`, checked with GitHub (`GET /user`) first; answers the view above. `400 validation-error` missing, not a token, or GitHub refused it (wrong, expired, revoked); `429` GitHub rate limited the check; `503 backend-unavailable` GitHub unreachable. Fine-grained token (limit it to the repositories needed): read access to Contents and Metadata, plus write access to Contents and Pull requests to push and open pull requests from your workspaces; classic: `repo` + `read:org`. Stored encrypted; your running workspaces get `githubTokenChanged: true` until restarted. No STAN tool: a token is never passed through a conversation | `credentials:write` |
 | DELETE | `/me/github-connection` | Disconnect GitHub: the token is removed (`204`); nothing on GitHub changes. STAN tool `disconnect_github` (only when the user asks) | `credentials:write` |
 | GET | `/users` | List users visible within your organization, each `_id`, `username`, `email`, `role` (`q`, `active`, `limit`, `cursor`, `sort`); an archived user is never listed, and `GET /users/:id` answers `404` for one | `users:read` |
 | GET | `/users/:id` | Another user in your organization: `_id`, `username`, `email`, `role` (visibility-filtered) | `users:read` |
@@ -93,7 +93,20 @@ GitHub when it is not connected): `list_github_organizations`,
 `get_github_repository_tree` (`ref?`; a folder's tree sha reads a truncated tree's
 missing part), `read_github_file` (`path`, `ref?`), `search_github_code` (`q` in
 GitHub code search syntax, `page?`, 100 a page), `list_github_workflows` and
-`list_github_releases` (`page?`). STAN never writes to GitHub.
+`list_github_releases` (`page?`). These tools never write to GitHub.
+
+### GitHub in your own workspace: `GH_TOKEN`
+
+The same token reaches only its owner's own workspaces, as the environment variable
+`GH_TOKEN`, from the workspace's next start or restart: `gh` (pull requests, checks,
+releases) and git over HTTPS act as the user, under GitHub's own repository
+permissions. It is never given to apps, jobs, agents or workflows, never shown, and
+redacted from logs and stored specs. A workspace that sets its own `GH_TOKEN`
+variable keeps it. After the token is connected, replaced or removed, a running
+workspace carries `githubTokenChanged: true` (`GET /workspaces/:id`) and keeps the
+earlier token until restarted (`POST /workspaces/:id/restart`; ask the user first,
+it ends open terminals). See `references/projects.md` for a GitHub-backed project's
+code and `references/operate.md` section 7 for the push and pull request steps.
 
 Its skill `compare-my-stack-with-strongly` answers "what do I get from Strongly that
 I don't have", "compare my stack with Strongly" or "where are the opportunities for
