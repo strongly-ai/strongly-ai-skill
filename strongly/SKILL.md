@@ -96,7 +96,10 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   one setting for all their MCP clients). Never answer it for them. A block
   starting "STAN:" is a note about a resource this connection worked on that
   needs attention (sent once, also to their Agent Inbox): tell the user, then
-  read why with the call it names. You act; STAN advises.
+  read why with the call it names. At alongside a later note is STAN's
+  diagnosis ("What failed / Why / Try X or Y"): offer the user those options
+  and make the call they choose; do not re-run your work otherwise. A fix STAN
+  holds waits for the user's OK in their Agent Inbox. You act; STAN advises.
 - **How-to questions: `search_docs`.** For "how do I…" or "what does this
   setting mean" about Strongly, call `search_docs` and answer from its passages
   with their docs.strongly.ai links, rather than from memory.

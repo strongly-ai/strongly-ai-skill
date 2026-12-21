@@ -467,10 +467,14 @@ heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/
 `mcpCopilot` is STAN alongside the user's MCP clients, one setting for all of them: `off`,
 `suggest` or `alongside`, `null` on `GET` until the user answers (`PATCH` takes only the three
 values). Unanswered, each MCP connection is offered it once, and once more when something it
-started fails. At `suggest` or `alongside`, when a watched resource a connection worked on
-fails, that connection's next tool result ends with a note starting "STAN:" (once per
-connection, only to connections that touched it; `_meta["ai.strongly/stan"].notes`) and the
-note goes to the Agent Inbox. `off` ends offers and notes. Over MCP the user answers with
+started fails. At `suggest` or `alongside`, STAN adds a watch (origin `mcp:<connection>`) of
+each resource a connection first works on, and when it fails that connection's next tool
+result ends with a note starting "STAN:" with the evidence (once per connection, only to
+connections that touched it; `_meta["ai.strongly/stan"].notes`); the note goes to the Agent
+Inbox. At `alongside` STAN then diagnoses each failure in one turn (STAN feature
+`mcp-copilot`) and sends a second note: "What failed / Why / Try X or Y" with the exact tool
+calls; a fix it would make itself is held for the user's OK. `off` ends offers, notes and new
+watches. Over MCP the user answers with
 `update_stan_copilot` (`mode`), which is not on a read-only connection.
 
 STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
