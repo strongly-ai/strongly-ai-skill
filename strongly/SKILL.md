@@ -93,7 +93,8 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   is offered once (and once more when something it started fails): pass the
   offer to the user and, when they answer, call `update_stan_copilot` with
   `mode` `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
-  one setting for all their MCP clients). Never answer it for them. A block
+  one setting for all their MCP clients). Never answer it for them. If its
+  answer carries a `note` (STAN has no model yet), tell the user. A block
   starting "STAN:" is a note about a resource this connection worked on that
   needs attention (sent once, also to their Agent Inbox): tell the user, then
   read why with the call it names. At alongside a later note is STAN's
