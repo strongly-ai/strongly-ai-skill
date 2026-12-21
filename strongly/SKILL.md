@@ -239,7 +239,7 @@ started); a `202` carries `Location`. Ignored on start/stop/restart of an existi
 GET/PUT/PATCH/DELETE. The Python SDK sends a fresh key on every POST and reuses it
 on its retries.
 
-**Discovery.** List endpoints (`GET /api/v1/<resource>`) accept `limit`,
+**Discovery.** List endpoints (a `GET` on a collection, such as `GET /api/v1/apps`) accept `limit`,
 `cursor`, `sort` (`-createdAt,name`), and usually `q` (free-text search). Resource ids are opaque strings
 (for example `app-dk8s1o8gwr03`, `project-vHPyNBcx3RSxs6Nsv`, `yeqemejxnqn7it66n`):
 take them from a list or create response, never build or guess one, and pass them

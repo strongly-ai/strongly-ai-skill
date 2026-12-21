@@ -511,10 +511,13 @@ In the builder the same requests show in the **Waiting for you** panel.
 | POST | `/workflows/-/executions/:id/stop` | Graceful stop (only when `running`) |
 | POST | `/workflows/-/executions/:id/cancel` | Hard-cancel any non-terminal run; idempotent |
 | POST | `/workflows/-/executions/:id/resume` | Resume a failed run from its checkpoint (workflow saves checkpoints): finished nodes reused, failed node and the rest run again; no body |
-| GET · POST | `/workflows/-/executions/:id/human-requests` · `/workflows/-/executions/:executionId/human-requests/:id/respond` | Discover, then answer, what a running run waits on from a person (Wait for Input, Human Feedback, Human Checkpoint); the answer's `data` is shaped by the request type (see above) |
+| GET | `/workflows/-/executions/:id/human-requests` | Discover what a running run waits on from a person (Wait for Input, Human Feedback, Human Checkpoint) |
+| POST | `/workflows/-/executions/:executionId/human-requests/:id/respond` | Answer one; the answer's `data` is shaped by the request type (see above) |
 | POST | `/workflows/-/executions/:executionId/human-requests/:id/notify` | Send a waiting request's notification again |
 | GET | `/workflows/:workflowId/dead-letters` | Runs that could not be submitted or started and failed (dead letters) of a workflow, or of every workflow with `-`; `status` filters (`pending`, `retrying`, `resolved`, `exhausted`, `discarded`) |
-| GET · POST | `/workflows/-/dead-letters/:id` · `…/:id/retry` · `…/:id/discard` | One dead letter; retry it now as you, or give up on it (`notes`) |
+| GET | `/workflows/-/dead-letters/:id` | One dead letter |
+| POST | `/workflows/-/dead-letters/:id/retry` | Retry it now, as you |
+| POST | `/workflows/-/dead-letters/:id/discard` | Give up on it (`notes`) |
 
 Replay: give the Web Agent node (or an agent's `web_agent` call) `replaySession` = `{executionId, sessionId}` (the `browserSession` a run returned) or `replayScript` = a script: its steps run again without the model, each checked against its recording (ran to its end, left the page where it did); the model then answers from what they read. The first step that no longer does what it did hands the task to the model from there; the session records it (`replay.repairedFromStep`, `replay.reason`) and keeps the repaired script.
 

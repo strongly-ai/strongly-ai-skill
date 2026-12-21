@@ -254,7 +254,7 @@ curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/projects/$P_ID"               
 `chunk_strategy` is how documents are split: `semantic` (where the meaning
 shifts, by `embedding_model_id`, required with it), `heading` (one chunk per
 section), `paragraph` (the default) or `sliding_window` (fixed-size windows).
-Change it with `PATCH /ai-gateway/data-forge/projects/$P_ID` `{"config":{...}}` (only the
+Change it with `PATCH /ai-gateway/data-forge/projects/:id` (the project's id, `$P_ID`) `{"config":{...}}` (only the
 fields given change); it applies to documents parsed afterwards.
 
 **Documents (two-step upload).** Get a presigned URL, PUT the bytes to it, then

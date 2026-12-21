@@ -244,7 +244,7 @@ connections and credentials reach its pods in `STRONGLY_SERVICES`; each replaces
 `POST /mlops/models/:id/versions`; they replace the model's when it becomes active. A model's
 own code calls the AI Gateway with no key, as its deployer: the platform sets `STRONGLY_API_URL`
 and `STRONGLY_PLATFORM_AUTH` (the SDK's `client.ai` works as is; a model's token reaches
-`/api/v1/ai-gateway/` only). Scheduling and demand scaling apply to a deployed model at once, resources and
+the AI Gateway's own routes only, such as `POST /api/v1/ai-gateway/chat/completions`). Scheduling and demand scaling apply to a deployed model at once, resources and
 spot from its next deploy or start (a start renders the model from its saved settings).
 
 ```bash

@@ -1031,7 +1031,7 @@ signed-in user, never cache or share it.
 
 The app calls the platform API for this. **Inside Strongly the bearer is
 auto-injected** (see `SKILL.md`), the app doesn't manage a key; it calls
-`$STRONGLY_API_URL/api/v1/...` and auth is handled. (Outside Strongly, an
+the platform API under `$STRONGLY_API_URL` (for example `GET /api/v1/apps`) and auth is handled. (Outside Strongly, an
 `X-API-Key` is used.)
 
 ```bash
