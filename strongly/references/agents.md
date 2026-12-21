@@ -986,6 +986,20 @@ to it as its name, owner and app, its documents without title, summary, error or
 and a search, read, outline, section, `PATCH`, reembed or visibility change is answered
 `404`. Any other app, or the same app with a user token, is not its manager.
 
+**Whom a section is about.** The metadata key `subjectId` says whom a document or section
+is about: an app's own id, the one its agent runs name as their subject (the run request's
+`subjectId`, a task's `subjectId`), or a list of them when it is about several. In a run
+about a subject, the agent reads only the sections about that subject or about no one (no
+`subjectId`, or every value of it that subject); a section about anyone else, also one about
+the subject and someone else, is absent for that run on every knowledge read (catalog,
+search, full and whole-text reads, outline, section), whatever its filters ask for, and a
+document with no such section is not found. The subject comes from the run's own record,
+never from the request. A run about no subject, and a person's own request, read every
+section as before. So tag `subjectId` on what is about one person, and an agent working for
+one person never reads another's:
+`POST …/documents/ingest` `{ "name": "Visit notes", "metadata": { "subjectId": "person-7" },
+"sections": [ … ] }`.
+
 `PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
 "embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
 embedded with the earlier model (nothing is parsed again); each is not searched until that is
