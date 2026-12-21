@@ -180,6 +180,10 @@ curl -s "${auth[@]}" "$BASE/jobs/$JOB_ID/executions?limit=5" \
 
 The owner is always included in the collaborator list. Add someone by email and
 role; the same list also feeds who can be assigned on the board (section 5).
+Only the owner or an admin adds, changes or removes collaborators, changes the
+project's visibility, reassigns it, archives it or deletes it; an `editor` changes
+what is in it (details, README, board, their own workspaces and jobs) and gets `403`
+for the rest. An admin changes what is in a project only when owner or editor of it.
 
 ```bash
 curl -s "${auth[@]}" "$BASE/projects/$PID/members" | jq '.data'

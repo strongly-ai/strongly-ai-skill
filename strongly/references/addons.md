@@ -286,7 +286,9 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"visibility":"public"}' "$BASE/addons/$ADDON_ID/permissions"
 ```
 
-Changing the addon stays with its owner and editors whatever its visibility.
+Changing the addon stays with its owner and editors whatever its visibility. Sharing it,
+its visibility, reassigning and deleting it are its owner's and admins' (an `editor` gets
+`403`); an admin changes its settings only when owner or editor of it.
 
 ---
 

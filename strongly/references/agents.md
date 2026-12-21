@@ -925,7 +925,9 @@ Sharing uses the one permissions shape: `GET /library/knowledge-bases/:id/permis
 | `editor` | Everything a user can, and add, re-index and remove documents, and rename or describe the base. |
 | owner | Everything an editor can, and change its models, share it, and delete it. |
 
-Only the owner changes who a knowledge base is shared with. An encrypted knowledge base is
+Only the owner and admins change who a knowledge base is shared with, and delete it (an
+`editor` gets `403`); an admin changes its documents, name or description only when added
+as an `editor`, and its models stay the owner's alone. An encrypted knowledge base is
 shared by its owner with named people only: `visibility: "public"` is refused for it, and an
 admin who was not added cannot read it. Removing a person takes effect on their next request.
 
