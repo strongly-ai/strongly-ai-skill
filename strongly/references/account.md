@@ -476,6 +476,12 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/stan/settings" | jq '.data.approvals'
 ```
 
+STAN's knowledge bases are the same settings' `knowledgeBaseIds`: the user's knowledge bases
+STAN reads (none until set; Profile > Preferences, Knowledge). `PATCH` sets the complete list
+(`[]` detaches them all); each must be one the user may use (`404` otherwise), and STAN checks
+each again on every read through `POST /library/knowledge-bases/search` and the other reader
+routes (`references/agents.md` section 8).
+
 A STAN run that holds a call reads `awaiting_approval` with `pendingApproval` (`question`,
 `toolName`, `arguments`, `toolCallId`): `POST /stan/runs/:id/approve` (the next run runs the
 stored call first, without the model asking again) or `POST /stan/runs/:id/reject` (scope

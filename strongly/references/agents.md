@@ -1076,6 +1076,21 @@ outline's sections carry `id`.
   removed with the run's conversation, and with the document or knowledge base they name.
   STAN's tool for it is `list_agent_knowledge_receipts`.
 
+The same reads over knowledge bases YOU name instead of an agent's (each one you may use; any
+other is answered `404` naming it, and nothing is read). They are how STAN reads the knowledge
+bases its user attached to it (`knowledgeBaseIds` on `PATCH /stan/settings`), and any script can:
+
+- `POST /library/knowledge-bases/search` `{ "knowledgeBaseIds", "query", "filters"?, "sort"?,
+  "limit"?, "cursor"? }`: the agent search's body and answer, over the named knowledge bases in
+  one ranking (tool `search_knowledge_bases`).
+- `POST /library/knowledge-bases/read` `{ "knowledgeBaseIds", "question", "filters"?,
+  "sections"?, "cursor"? }`: the full read over the named knowledge bases (tool
+  `read_all_knowledge_bases`).
+- `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id/outline` and
+  `GET /library/knowledge-bases/:knowledgeBaseId/documents/:documentId/sections/:id`: a
+  document's section tree and one section (tools `get_knowledge_document_outline`,
+  `get_knowledge_document_section`).
+
 Inside the agent these are its `knowledge_catalog`, `knowledge_search`, `knowledge_read_all`,
 `knowledge_outline` and `knowledge_read` tools.
 
@@ -1272,6 +1287,10 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/knowledge/read-text` | The whole text of the sections selected (`maxTokens`, `filters`, `documentIds`) |
 | GET | `/agents/:agentId/knowledge/documents/:id/outline` | A document's section tree |
 | GET | `/agents/:agentId/knowledge/documents/:documentId/sections/:id` | One section's text |
+| POST | `/library/knowledge-bases/search` | Search the knowledge bases you name (`knowledgeBaseIds`, `query`, `filters`, `sort`) |
+| POST | `/library/knowledge-bases/read` | Full read of the knowledge bases you name (`knowledgeBaseIds`, `question`, `filters`, `sections`, `cursor`) |
+| GET | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/outline` | A document's section tree |
+| GET | `/library/knowledge-bases/:knowledgeBaseId/documents/:documentId/sections/:id` | One section's text |
 | GET/POST | `/library/knowledge-bases` | List (cursor-paged) / create knowledge bases |
 | GET/PATCH/DELETE | `/library/knowledge-bases/:id` | One knowledge base (with documents) / update / delete |
 | GET/PATCH | `/library/knowledge-bases/:id/permissions` | Owner, members, visibility / set visibility |
