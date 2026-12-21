@@ -464,6 +464,15 @@ for a model before it runs), `learning`, `everyPage` and
 each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
 heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
 
+`mcpCopilot` is STAN alongside the user's MCP clients, one setting for all of them: `off`,
+`suggest` or `alongside`, `null` on `GET` until the user answers (`PATCH` takes only the three
+values). Unanswered, each MCP connection is offered it once, and once more when something it
+started fails. At `suggest` or `alongside`, when a watched resource a connection worked on
+fails, that connection's next tool result ends with a note starting "STAN:" (once per
+connection, only to connections that touched it; `_meta["ai.strongly/stan"].notes`) and the
+note goes to the Agent Inbox. `off` ends offers and notes. Over MCP the user answers with
+`update_stan_copilot` (`mode`), which is not on a read-only connection.
+
 STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
 the last 30 days by default) answers `{ from, to, organizations }`, each organization the caller
 administers (a platform admin: every one their access reaches) with `runs` (`total`, `byStatus`),
