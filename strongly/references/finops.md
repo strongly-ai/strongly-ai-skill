@@ -119,7 +119,7 @@ Choosing the right one:
 | `GET /finops/costs/efficiency` | `window`, `groupBy`, `orgId`, `ownerId`, `userId`, `resourceType`, `workload` | CPU and memory used against requested, overall and per group |
 | `GET /finops/costs/forecast` | `weeks` (1-52, default 13) | `historical`, `predictions` (days), `weeks`, `total`, each with `predicted`/`lowerBound`/`upperBound`; `interval` (0.95), `model` |
 | `GET /finops/costs/anomalies` | `days`, `threshold` | Detected anomalies for the window |
-| `GET /finops/costs/savings` | `category`, `minSavings` | Rightsizing recommendations + total potential savings |
+| `GET /finops/costs/savings` | `category`, `minSavings` | Rightsizing recommendations + total potential savings; an app's, add-on's or self-hosted model's carries `currentRequests`, `proposedRequests` (the CPU and memory that shrink: use over 30 days + 50% headroom), `updateTool` and `updateArguments` (the call that applies it: `update_app`, `update_addon`, `update_ai_model_resources`) |
 | `GET /finops/data-health` | (none) | Cost-collection coverage, data gaps, hours not yet fully recorded (not charged until whole), with why |
 
 Notes that save a wrong call:

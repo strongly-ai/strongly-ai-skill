@@ -311,7 +311,7 @@ presets and no others (never a superuser):
 
 | Preset | Allows | Does not allow |
 |---|---|---|
-| `read-only` | Read every table (PostgreSQL/DuckDB: every schema, sessions read-only; MySQL: `SELECT`; MongoDB: built-in `read`) | Any write, any schema change |
+| `read-only` | Read every table (PostgreSQL/DuckDB: every schema, one the owner creates later too, sessions read-only; MySQL: `SELECT`; MongoDB: built-in `read`) | Any write, any schema change |
 | `read-write` | Read, insert, update and delete rows (MongoDB: find, insert, update, remove) | Creating, altering or dropping tables, indexes or schemas; `TRUNCATE`; creating roles or databases; superuser |
 
 Name: lowercase, `^[a-z][a-z0-9_]{2,62}$`, not starting `pg_` or `clone_`, not
@@ -394,6 +394,23 @@ const pool = new pg.Pool({ host: c.host, port: c.port, database: c.database,
 
 ---
 
+## 14. Ask the data (read-only)
+
+A running PostgreSQL or MySQL add-on can be read without its owner login: the query runs as the
+platform's own read-only login on the add-on (made on first use, never listed with the roles,
+never given to an app, its password never shown), inside a read-only transaction. On PostgreSQL it
+reads every schema, one created later too; a TLS add-on is reached with its certificate verified. Answers are
+cursor pages (`data` rows, `meta.columns`, `meta.total`, `meta.nextCursor`).
+
+```bash
+curl -s "${auth[@]}" -X POST "$BASE/addons/$ADDON_ID/query" \
+  -H 'Content-Type: application/json' -d '{"sql": "SELECT table_name FROM information_schema.tables WHERE table_schema = '"'"'public'"'"' ORDER BY 1"}'
+curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/table-rows?table=orders"     # sample rows, paged
+curl -s "${auth[@]}" "$BASE/addons/$ADDON_ID/table-profile?table=orders"  # counts, nulls, distinct, min/max
+```
+
+---
+
 ## Endpoint reference
 
 | Method | Path | What it does | Scope |
@@ -414,6 +431,9 @@ const pool = new pg.Pool({ host: c.host, port: c.port, database: c.database,
 | GET | `/addons/:id/metrics` | Current CPU / memory / disk usage | `addons:read` |
 | GET | `/addons/:id/time-series` | CPU and memory over time from hourly records (`cpuCores`, `cpuCoresPeak`, `cpuRequestCores`, `memoryBytes`, `memoryBytesPeak`, `memoryRequestBytes`, `runningMinutes`; null where it did not run); `window` `24h` (hourly points) or `7d`/`30d` (daily UTC points, the default `30d`); answers `{window, granularity, start, end, points[{timestamp, …}]}`, every bucket a point, a quiet one zero | `addons:read` |
 | GET | `/addons/:id/logs` | Container logs (`lines`, `since`, `container`) | `addons:read` |
+| POST | `/addons/:id/query` | Read-only SQL query on a running PostgreSQL or MySQL add-on, rows a page at a time (`sql`, `limit`, `cursor`) | `addons:read` |
+| GET | `/addons/:id/table-rows` | A table's rows, paged (`table`, `schema`, `limit`, `cursor`) | `addons:read` |
+| GET | `/addons/:id/table-profile` | A table's column profile (`table`, `schema`) | `addons:read` |
 | POST | `/addons/:id/backups` | Trigger an immediate backup | `addons:write` |
 | GET | `/addons/:id/backup-config` | Automated backup settings (`enabled`, `schedule`, `retention`, `lastBackup`, `nextBackup`) | `addons:read` |
 | PUT | `/addons/:id/backup-config` | Configure automated backups (`enabled`, `schedule`, `retention`); answers the settings | `addons:write` |

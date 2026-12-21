@@ -165,6 +165,22 @@ curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-columns?table=orders&schem
 curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/objects?prefix=exports/"        # object store
 ```
 
+### Ask the data (read-only)
+
+PostgreSQL-family (`postgres`, `timescaledb`, `greenplum`, `pgvector`, `supabase`,
+`cockroachdb`) and `mysql` data sources can be queried read-only, once their owner marks them
+read-only (`readOnlyCredentials: true` on create or `PATCH`: the credentials are a login the
+database does not let write). The query runs in a read-only transaction; the data source is
+named by id only (a body with a host, port, database or login is refused). Answers are cursor
+pages: `data` the rows, `meta.columns`, `meta.total`, `meta.nextCursor`.
+
+```bash
+curl -s "${auth[@]}" -X POST "$BASE/data-sources/$DS_ID/query" \
+  -H 'Content-Type: application/json' -d '{"sql": "SELECT id, status FROM orders ORDER BY id", "limit": 100}'
+curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-rows?table=orders&schema=public"     # sample rows, paged
+curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-profile?table=orders&schema=public"  # counts, nulls, distinct, min/max
+```
+
 ---
 
 ## 6. Credentials and sharing
@@ -286,6 +302,9 @@ Data sources:
 | GET | `/data-sources/:id/metadata` | List tables/schemas/collections |
 | GET | `/data-sources/:id/table-columns` | Introspect one table's columns (`table` required) |
 | GET | `/data-sources/:id/objects` | Browse an object-storage bucket (`bucket`, `prefix`) |
+| POST | `/data-sources/:id/query` | Read-only SQL query, rows a page at a time (`sql`, `limit`, `cursor`; read-only data sources only) |
+| GET | `/data-sources/:id/table-rows` | A table's rows, paged (`table`, `schema`, `limit`, `cursor`) |
+| GET | `/data-sources/:id/table-profile` | A table's column profile (`table`, `schema`) |
 | GET | `/data-sources/:id/credentials` | Decrypted credentials (sensitive) |
 | GET/PATCH | `/data-sources/:id/permissions` | Who can reach it / set `visibility` |
 | POST | `/data-sources/:id/permissions/members` | Share with a user (`userId`, `role`) |

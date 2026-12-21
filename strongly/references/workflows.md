@@ -370,6 +370,17 @@ version as the live deployment (202; poll status), and
 version's content (edits since the latest version are saved as a version first; answers
 `{restoredFrom, versionNumber}`; 409 when deployed or when there is nothing to restore).
 
+Test cases (what the workflow must do, written before building and scored after every
+change; kept beside the workflow, never in it; only callers who may edit it reach them):
+`GET·POST /workflows/:id/test-cases` (`{ name, mustContain: [texts], source, input? }`;
+`source` `{ type: "run", executionId }` copies a past run's trigger inputs, or
+`{ type: "invented" }` with `input`), `GET·PATCH·DELETE /workflows/:workflowId/test-cases/:id`
+(a change clears `lastResult`), and `POST /workflows/:workflowId/test-cases/:id/score`
+`{ executionId }`: run the workflow with the case's input, wait for the run to end, then score
+it. Every `mustContain` text is looked for in the run's output (judge `contains`: case and
+spacing ignored, no model); answers `{ testCase (with lastResult), previousResult }`. A run of
+another input is 400, a run still going 409.
+
 ---
 
 ## 3. Validate before deploying

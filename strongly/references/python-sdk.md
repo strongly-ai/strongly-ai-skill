@@ -350,6 +350,12 @@ for event in client.apps.follow_logs(app.id, lines=0):   # live; reconnects itse
 client.apps.deploy_upload_resumable(app.id, "bundle.zip", deploy_when_built=True)
 client.volumes.upload_file_resumable(vol_id, "big.parquet", "datasets/big.parquet",
                                      on_progress=lambda p: print(p.bytes_sent, p.total_bytes))
+# A CSV or Parquet data file read as a table, a page of rows at a time (columns, total, rows, next_cursor)
+table = client.volumes.read_data_table(vol_id, "datasets/big.parquet", limit=100)
+# A STAN artifact (every file attached to a STAN message is one) saved into a volume (bytes never pass
+# through the model); a CSV, XLSX or Parquet artifact read as a table first, a page at a time
+table = client.stan.read_artifact_table(artifact_id, sheet="Q2", limit=100)
+client.volumes.save_artifact(vol_id, artifact_id, path="datasets/upload.csv")
 
 # Addons (managed Postgres/Redis/Mongo/...)
 addon = client.addons.create(label="my-postgres", type="postgresql",

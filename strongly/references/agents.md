@@ -1241,6 +1241,9 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/name-availability` | Check a name (`name`) |
 | GET | `/agents/templates`, `/agents/templates/:key` | Reference agent payloads (`iris`, `atlas`, `sage`, `aria`) |
 | GET | `/agents/connectors` | The connectors an agent can be given, by category, each with the fields it asks for |
+| GET·POST | `/agents/:id/test-cases` | Its test set: `{ name, input (the question), mustContain (the facts the answer must carry), source }`; `source` `{ type: "knowledge", knowledgeBaseId }`, `{ type: "run", threadId, messageId }` (copied from the thread) or `{ type: "invented" }` |
+| GET·PATCH·DELETE | `/agents/:agentId/test-cases/:id` | One test case (a change clears `lastResult`) |
+| POST | `/agents/:agentId/test-cases/:id/score` | `{ threadId, runId }`: score the answer of the run that answered its question, fact by fact (judge `contains`, no model); answers `{ testCase, previousResult }`. Re-run the set after a change of model, prompt or knowledge |
 | GET | `/agents/:id` | Agent details + live status + node graph |
 | PATCH | `/agents/:id` | Update `name`, `description`, `nodes`, `connections` |
 | GET/PATCH | `/agents/:id/config` | Read / update the brain config (only the fields sent change) |
