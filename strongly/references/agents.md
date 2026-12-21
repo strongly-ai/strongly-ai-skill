@@ -711,8 +711,14 @@ curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/runs/$RUN_ID" \
 
 A run: `_id`, `threadId`, `agentId`, `userId`, `triggerSource`, `status`,
 `iterations`, `maxIterationsReached`, `endedReason`, `startedAt`, `endedAt`,
-`usage`, `error`, `private`, and `toolCalls` in call order. A field a run does not
+`usage`, `error`, `private`, `webSearch`, and `toolCalls` in call order. A field a run does not
 have is left out.
+
+`webSearch` (`{on: true, how}`) is only on a run of an agent with web search on.
+Its model searches the web itself through the AI Gateway, so those searches are
+never in `toolCalls`: a run with no search tool call still searched, and its
+research is the sources its answer cites. Do not call such an agent's research
+unverified for want of a search tool call.
 
 `status` is `in_progress` or `awaiting_confirmation` (a call a governance policy
 holds waits for its approver) while the run is going, then `completed`, `failed` or `cancelled`
