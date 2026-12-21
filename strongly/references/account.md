@@ -67,6 +67,7 @@ cannot list or change your other keys unless you name these scopes on it.
 | DELETE | `/me/app-sign-ins/:id` | Sign one install out: its key and sessions stop working at once, nothing else; 404 for an install with nothing signed in | `credentials:write` |
 | GET | `/me/github-connection` | Your GitHub connection (the personal access token STAN's read-only GitHub tools use, and your own workspaces get as `GH_TOKEN`): `{ connected, login, scopes, connectedAt }`; only `{ connected: false }` when not connected; never the token. `scopes` is a classic token's OAuth scopes, empty for a fine-grained token. STAN tool `get_github_connection` | `credentials:read` |
 | PUT | `/me/github-connection` | Connect GitHub or replace the token kept: `{ token }`, checked with GitHub (`GET /user`) first; answers the view above. `400 validation-error` missing, not a token, or GitHub refused it (wrong, expired, revoked); `429` GitHub rate limited the check; `503 backend-unavailable` GitHub unreachable. Fine-grained token (limit it to the repositories needed): read access to Contents and Metadata, plus write access to Contents and Pull requests to push and open pull requests from your workspaces; classic: `repo` + `read:org`. Stored encrypted; your running workspaces get `githubTokenChanged: true` until restarted. No STAN tool: a token is never passed through a conversation | `credentials:write` |
+| POST | `/me/github-connection/approve` | Let a token saved before workspaces could get it (`workspaceUseApprovedAt: null`) reach your own workspaces as `GH_TOKEN` from their next start; until then it reaches none (STAN's read tools keep it). A `PUT` save approves its token. `404` when not connected. No STAN tool: the owner approves it | `credentials:write` |
 | DELETE | `/me/github-connection` | Disconnect GitHub: the token is removed (`204`); nothing on GitHub changes. STAN tool `disconnect_github` (only when the user asks) | `credentials:write` |
 | GET | `/users` | List users visible within your organization, each `_id`, `username`, `email`, `role` (`q`, `active`, `limit`, `cursor`, `sort`); an archived user is never listed, and `GET /users/:id` answers `404` for one | `users:read` |
 | GET | `/users/:id` | Another user in your organization: `_id`, `username`, `email`, `role` (visibility-filtered) | `users:read` |
@@ -97,7 +98,7 @@ GitHub code search syntax, `page?`, 100 a page), `list_github_workflows` and
 
 ### GitHub in your own workspace: `GH_TOKEN`
 
-The same token reaches only its owner's own workspaces, as the environment variable
+Once saved or approved under that wording (`workspaceUseApprovedAt`), the same token reaches only its owner's own workspaces, as the environment variable
 `GH_TOKEN`, from the workspace's next start or restart: `gh` (pull requests, checks,
 releases) and git over HTTPS act as the user, under GitHub's own repository
 permissions. It is never given to apps, jobs, agents or workflows, never shown, and
