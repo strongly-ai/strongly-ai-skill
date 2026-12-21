@@ -475,7 +475,8 @@ Inbox. At `alongside` STAN then diagnoses each failure in one turn (STAN feature
 `mcp-copilot`) and sends a second note: "What failed / Why / Try X or Y" with the exact tool
 calls; a fix it would make itself is held for the user's OK. `off` ends offers, notes and new
 watches. Over MCP the user answers with
-`update_stan_copilot` (`mode`), which is not on a read-only connection.
+`call_tool` with name `update_stan_copilot` and arguments `{"mode": ...}` (a server tool that is
+not listed; `search_tools` finds it), which is not on a read-only connection.
 
 STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
 the last 30 days by default) answers `{ from, to, organizations }`, each organization the caller

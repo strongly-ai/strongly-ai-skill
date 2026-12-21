@@ -91,8 +91,9 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
 - **STAN's offer and notes.** A tool result may end with a text block from
   STAN (`_meta["ai.strongly/stan"]`). Until the user answers, each connection
   is offered once (and once more when something it started fails): pass the
-  offer to the user and, when they answer, call `update_stan_copilot` with
-  `mode` `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
+  offer to the user and, when they answer, make the call the offer names:
+  `call_tool` with name `update_stan_copilot` (not listed) and arguments
+  `{"mode": ...}`, `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
   one setting for all their MCP clients). Never answer it for them. If its
   answer carries a `note` (STAN has no model yet), tell the user. A block
   starting "STAN:" is a note about a resource this connection worked on that
