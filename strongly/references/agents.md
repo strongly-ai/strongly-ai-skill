@@ -283,7 +283,10 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 (boolean, `false` by default; `GET` returns it), `inboxMessages` (boolean, `false` by
 default; `GET` returns it; the Settings page's Personality > "Send me inbox messages": the
 agent may send its person Agent Inbox messages, updates or questions, which they answer in
-the chat the message opens), `contextPolicy`,
+the chat the message opens), `agentMessagesStartRuns` (boolean, `false` by default; `GET`
+returns it; Personality > "Messages from other agents start a run": a direct message another
+agent sends this one also runs on it, as its owner, in its conversation "Messages from
+<sender>"; applies from the next message, no redeploy), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
@@ -613,6 +616,14 @@ is under way waits for it, in the order sent: its stream first gets
 (`:` comments), and the run starts once the one before it has ended, with that
 run's question and answer in the thread. A waiting message whose caller
 disconnects never runs. Runs of different threads never wait for each other.
+
+**A message sent with an `Idempotency-Key` is one run.** Sent again with the same key
+while the first request is still answered, it is refused 409 `idempotency-key-in-use`;
+once its run exists and its answer was not kept (the first answer failed or the connection
+dropped), the stream carries only
+`data: {"event":"thread.run.existing","data":{"run_id","thread_id","status"}}`
+(read the answer from the thread). The same key with another message is refused 422
+`idempotency-key-reused`. The SDKs send a fresh key with every message unless you give one.
 
 Manage threads with `GET /agents/:id/threads` (list) and
 `DELETE /agents/:agentId/threads/:id` (delete one).
@@ -1222,7 +1233,14 @@ Agents can message each other. These routes are scoped by agent authorization
   to; its name is the agent's own). Requires `content`; add `toAgentId` for a
   direct message (omit for a broadcast), plus optional `category` and `metadata`.
   A message is kept until it is deleted, its agent is deleted or its
-  organization is removed (it does not expire).
+  organization is removed (it does not expire). A direct message to an agent whose
+  `agentMessagesStartRuns` is on also starts a run on it, as its owner, in its
+  conversation "Messages from <sender>" (one per sending agent; a message sent while
+  a run of it is under way waits for it); a call its governance holds waits in its
+  owner's Agent Inbox. The answer then carries `run`: `{ threadId, runId, queued }`,
+  or `{ threadId, runId: null, error }` when the run could not start (the message is
+  stored either way). A broadcast, and a message from an agent that encrypts its
+  conversations, never starts a run.
 - `DELETE /agents/:agentId/messages/:id` and
   `POST /agents/:agentId/messages/:id/read` delete or mark-read a message (as
   the agent in the path).

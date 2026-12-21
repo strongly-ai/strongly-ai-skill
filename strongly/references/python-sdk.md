@@ -431,6 +431,11 @@ reads `awaiting_approval` with `pending_approval`; answer with `client.stan.appr
 (the next run runs the stored call first) or `client.stan.reject_run(run_id)`.
 `client.agents.update_config(agent_id, inbox_messages=True)` lets the agent send its person
 Agent Inbox messages (updates or questions); off by default.
+`client.agents.update_config(agent_id, agent_messages_start_runs=True)` makes a direct message
+from another agent also start a run on it (off by default); `client.agent_messages.send(...)`
+then answers its `run` (`thread_id`, `run_id`, `queued`, `error`).
+`client.agents.chat(..., idempotency_key="msg-42")` makes a resent message start no second run:
+its stream then yields only `thread.run.existing` (`run_id`, `thread_id`, `status`).
 
 Read what a run did after the fact, with no need to capture its stream (the same methods,
 awaited, on the async client's `client.agents`):
