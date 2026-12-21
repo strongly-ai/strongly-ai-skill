@@ -146,6 +146,30 @@ workflow node's configuration; a vendor whose app the administrator has not set
 up says so there. Fields of type `password` (an API key or token of a key-based
 vendor) are sent in `config` and stored encrypted.
 
+**Inbound channels: starting an agent from outside.** Two connectors start the
+agent instead of giving it a tool: `webhook` (HTTP Webhook; `config.provider`
+is `generic`, `slack`, `github`, `stripe` or another signing provider, and
+`config.secret` the secret the provider signs with; a generic caller with no
+secret gets one made) and `email-inbound` (Inbound Email; the IMAP mailbox
+login and `pollInterval`). Neither is a node of the agent. While the agent runs,
+each deploys a workflow of its own, owned by the agent's owner: the webhook (or
+the mailbox check), then the agent-trigger node, which starts one agent run per
+delivery on a new conversation on the agent's page, with what was sent as the
+message (a webhook's JSON body, a Slack event, a check's new emails). Start
+deploys them (`inboundFailures` in its answer names a channel that did not
+deploy, and why); stop stops them, each workflow kept with its run history;
+delete, or removing the connector and redeploying, deletes them; after a
+connector change, redeploy. The webhook's address is `https://<platform>/api/v1/webhooks/<workflow id>`
+and stays the same across restarts: the user copies it, and the generated secret,
+from the agent's Settings -> Channels. A generic caller signs each request
+(`X-Webhook-Signature`: hex HMAC-SHA256 of the raw body, keyed by the secret) or
+sends a Strongly API key with the `workflows:execute` scope in `X-API-Key`.
+Slack: the Slack app's Event Subscriptions Request URL is that address (set it
+while the channel is live: Slack checks it at once), with the bot events
+`app_mention` and `message.im` (bot scopes `app_mentions:read`, `im:history`).
+A message a bot posted, the agent's own replies included, never starts a run,
+and a delivery Slack retries starts no second run.
+
 ### 2b. Promote an existing workflow
 
 If the user already has a workflow, promote it:
@@ -396,7 +420,7 @@ curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/start" | jq '.data'
 ```
 
 Start, stop and redeploy answer what they did, never the agent: `{agentId, ownerId
-(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?}` (`pod` is the running
+(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?, inboundFailures?}` (`pod` is the running
 instance; redeploy of a stopped agent restarts nothing: `status: stopped`, `pod: null`).
 Read the agent with `GET /agents/:id`. Start answers `mcpRegisterFailures`. **A
 non-empty `mcpRegisterFailures` means the agent started but is MISSING those
