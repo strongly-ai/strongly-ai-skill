@@ -181,7 +181,6 @@ WID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
       {"source":"in","target":"loop"},
       {"source":"loop","target":"llm","sourcePort":"continue"},
       {"source":"llm","target":"acc"},
-      {"source":"loop","target":"acc","sourcePort":"completed"},
       {"source":"acc","target":"db"}
     ]
   }' "$BASE/workflows/build" | jq -r '.data._id')
