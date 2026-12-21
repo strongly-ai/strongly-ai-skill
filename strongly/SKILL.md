@@ -80,6 +80,14 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   starts or continues a STAN session (a new one needs a chat `modelId` from
   `list_ai_models`) and returns STAN's answer with the session's link in the
   dashboard; give the user that link.
+- **Training calls wait for the training.** Over the MCP server,
+  `create_fine_tuning_job`, `create_automl_job` and `run_job` (like `deploy_app`
+  and `execute_workflow`) are followed to their end: a task (`tasks/get`) for a
+  client that takes tasks, otherwise the call itself is held with progress
+  until the job or run ends (no deadline). A failure ends it at once, as an
+  error with `failure`: the phase, the error, the log lines, how the worker
+  ended, the cause and two things to try (STAN's `training-debug` playbook).
+  Offer those two options to the user; do not poll or sleep yourself.
 - **How-to questions: `search_docs`.** For "how do I…" or "what does this
   setting mean" about Strongly, call `search_docs` and answer from its passages
   with their docs.strongly.ai links, rather than from memory.

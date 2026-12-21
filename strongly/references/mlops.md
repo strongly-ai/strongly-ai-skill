@@ -25,7 +25,11 @@ BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")
 drift analysis return an id immediately and finish minutes to hours later. NEVER
 read results off the create call. Poll the job's `/status` until it reaches a
 **terminal** state, and on failure read its `/logs` (or the result's error field)
-before you report anything:
+before you report anything. A failed job's `/status` carries `failure` (`phase`,
+`error`, `logLines`, `podLines`, `cause`, `tryNext`: two concrete things to try,
+from STAN's `training-debug` playbook; `null` until it fails): start from it.
+Over the MCP server the create call itself waits for the job and ends with that
+`failure` the moment it fails:
 
 ```bash
 # Reusable poll: stop when status is a terminal state, then act on it.
@@ -33,7 +37,7 @@ poll() { # $1 = status URL (already includes any ?modelId=…)
   while :; do
     s=$(curl -s "${auth[@]}" "$1" | jq -r '.data.status')
     echo "status=$s"
-    case "$s" in completed|failed|succeeded|cancelled|error) break;; esac
+    case "$s" in completed|failed|validation_failed|timeout|succeeded|cancelled|error) break;; esac
     sleep 15
   done
 }

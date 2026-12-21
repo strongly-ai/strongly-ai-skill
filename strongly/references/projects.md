@@ -161,7 +161,11 @@ Cancelling a run already `cancelling` (its command ignores the stop) kills the c
 processes; its files are still saved first. A changed `retries` (`PATCH
 /jobs/:id`) applies from the next run. `GET /jobs/:jobId/executions/:id` carries the
 end of the run's log so far (`logs`, its last 64 KB; `logTruncated` is `true` when the
-whole log is longer), its command and `error`; the runs list and
+whole log is longer), its command and `error`, and, once it failed with no try after it
+(`retryPending` false), `failure`: the phase, the error, the log lines and how its worker
+ended that tell it, the cause and two things to try (`tryNext`, STAN's `training-debug`
+playbook; `null` otherwise). Over the MCP server `run_job` waits for the run, through
+its retries, and ends with that `failure` the moment it fails for good; the runs list and
 the job list (`GET /jobs`) carry summaries, never logs or commands (`GET /jobs/:id` has the command).
 The whole log (every line) is shown by `GET /jobs/:jobId/executions/:id/log-url` (a
 short-lived URL: fetch it) and downloaded through a signed link,
