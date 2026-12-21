@@ -458,7 +458,8 @@ the lists STAN keeps for the user (watches, scheduled tasks, memories, skills).
 `GET /stan/settings` answers `personality`, `userType`, `approvals`, `model` (`{ id, name }`
 or null), `learning`, `everyPage` and `proactiveSuggestions`; `PATCH /stan/settings` takes
 any of `personality`, `userType`, `approvals`, `modelId` (a model or routing group `/model`
-offers; the current session switches and new ones start on it), `learning`, `everyPage` and
+offers; the current session switches and new ones start on it; `null` clears it, and STAN asks
+for a model before it runs), `learning`, `everyPage` and
 `proactiveSuggestions`. `learning` (memories from the user's messages and the embedding of
 each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
 heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
