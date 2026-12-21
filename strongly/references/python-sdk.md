@@ -118,7 +118,9 @@ except RateLimitError as e:
 ```
 
 Others include `AuthenticationError`, `PermissionDeniedError` (map to a missing
-API-key scope), `ConflictError`, `InternalServerError`.
+API-key scope), `ConflictError`, `InternalServerError`, and `CertificateUnverifiedError`
+(a `ValidationError`, 400 `certificate-unverified`: a data source's server certificate could
+not be verified; put the CA that signed it in the data source's `sslCa`).
 
 - **Idempotency.** Every POST carries an `Idempotency-Key` (a fresh UUID per call,
   or `idempotency_key=` on `workflows.execute` and `workspaces.execute`); the SDK's
@@ -364,8 +366,10 @@ client.addons.start(addon.id)
 creds = client.addons.credentials(addon.id)  # host, port, database
 
 # Data sources (connect external stores)
-ds = client.datasources.create(name="prod-warehouse", type="postgresql",
-                               credentials={"host": "db.example.com", "port": 5432})
+ds = client.datasources.create(name="prod-warehouse", label="Prod warehouse", type="postgres",
+                               credentials={"host": "db.example.com", "port": 5432, "database": "app",
+                                            "username": "reader", "password": pw, "ssl": True,
+                                            "sslCa": ca_pem})  # sslCa: only for a private CA
 client.datasources.test_connection(ds.id)
 schema = client.datasources.metadata(ds.id)
 
