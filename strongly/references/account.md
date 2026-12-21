@@ -449,6 +449,13 @@ offers; the current session switches and new ones start on it), `learning`, `eve
 each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
 heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
 
+STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
+the last 30 days by default) answers `{ from, to, organizations }`, each organization the caller
+administers (a platform admin: every one their access reaches) with `runs` (`total`, `byStatus`),
+`ratings` (`up`, `down`), `steers`, `reverts`, `failingTools` (`toolName`, `calls`, `failures`) and
+`evals` (`runs`, `latest`). Counts only; spend is in the AI gateway's analytics. `403` for a
+non-admin. The page is Admin > STAN quality.
+
 A user's STAN sessions (scope `stan:execute`, the caller's own only; another user's is `404`):
 `GET /stan/sessions?q=` finds sessions by name or by anything said in them; `PATCH
 /stan/sessions/:id` `{ "name" }` names one; `GET /stan/sessions/:id/runs` gives each run's tokens

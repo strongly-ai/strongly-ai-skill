@@ -429,6 +429,8 @@ STAN is not under governance: `client.stan_settings.update_approvals(ask_before=
 set; read them on `client.stan_settings.personality().approvals`). A STAN run that holds a call
 reads `awaiting_approval` with `pending_approval`; answer with `client.stan.approve_run(run_id)`
 (the next run runs the stored call first) or `client.stan.reject_run(run_id)`.
+An admin reads STAN's own numbers per organization with `client.stan_settings.quality(from_=..., to=...)`
+(a `StanQualityOverview`; the last 30 days when no period is given).
 `client.agents.update_config(agent_id, inbox_messages=True)` lets the agent send its person
 Agent Inbox messages (updates or questions); off by default.
 `client.agents.update_config(agent_id, agent_messages_start_runs=True)` makes a direct message
