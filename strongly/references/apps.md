@@ -944,7 +944,10 @@ const ttsModels = (gw?.available_models ?? []).filter((m) => m.purposes.includes
 // POST `${gw.base_url}/...` with model.vendor_model_id; see references/ai-gateway.md.
 
 // WORKFLOWS you connected:
-const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endpoints.proxy_url (no auth header)
+const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endpoints.proxy_url (no auth header of your own)
+// A direct trigger call carries your app's identity: the pod's auth proxy signs it with the app owner's
+// token (a workflow of your own namespace only). A workflow deployed since this was added takes the call
+// only when that owner may use it, else answers 403 with the reason.
 ```
 
 - Everything hangs off `STRONGLY_SERVICES.services`. Addons and data sources are
