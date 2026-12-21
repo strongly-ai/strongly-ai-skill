@@ -459,12 +459,14 @@ to disk a block at a time (`read_data_file` returns a small file's bytes).
 
 ## 6. Code sessions
 
-A code session drives a coding-assistant CLI (Claude Code by default, or `codex`)
-over a workspace terminal. It runs in a fresh standalone workspace, in a new
+A code session is the user's own workspace with a coding-assistant CLI installed
+(Claude Code by default, or `codex`). It runs in a fresh standalone workspace, in a new
 workspace inside an existing project (`projectId`), or attached to an existing
-code-session-enabled workspace (`workspaceId`). The terminal runs the assistant
-TUI, not a bash shell: send natural-language tasks with
-`POST /code-sessions/:id/inputs`, read output with `GET /code-sessions/:id/output`.
+code-session-enabled workspace (`workspaceId`). Give the coding agent each task as ONE
+non-interactive command in the workspace (`POST /workspaces/:id/execute`, below): the
+command ends when the task ends and its output is the agent's result. The interactive
+terminal (`POST /code-sessions/:id/inputs`, `GET /code-sessions/:id/output`) is the
+person's own.
 
 | Method + path | Scope | Purpose |
 |---|---|---|
@@ -472,11 +474,11 @@ TUI, not a bash shell: send natural-language tasks with
 | `GET /code-sessions` | `code-sessions:read` | List. `live=true` returns only resumable sessions. |
 | `GET /code-sessions/:id` | `code-sessions:read` | Get one, including `provisioningStep`; polling drives the provisioning transition. |
 | `GET /code-sessions/:id/status` | `code-sessions:read` | Focused lifecycle status. |
-| `POST /code-sessions/:id/inputs` | `code-sessions:write` | Send `text` (a task or prompt-answer) to the assistant terminal. |
-| `POST /code-sessions/:id/login` | `code-sessions:write` | Start Claude Code login. Returns the login `{ state, authUrl, message }`: `url` (relay `authUrl` verbatim), `authenticated`, `pending` (call again), `starting` (workspace still starting) or `terminal` (Codex). |
+| `POST /code-sessions/:id/inputs` | `code-sessions:write` | Type `text` into the session's interactive terminal (the person's own terminal). A task for the coding agent runs as one command instead: `POST /workspaces/:id/execute` (below). |
+| `POST /code-sessions/:id/login` | `code-sessions:write` | Sign the session's coding agent in (Claude Code or Codex). Returns `{ state, authUrl, userCode, message }`: `url` (relay `authUrl` verbatim, and Codex's one-time `userCode`), `authenticated`, `pending` (call again) or `starting` (workspace still starting). |
 | `POST /code-sessions/:id/login-codes` | `code-sessions:write` | Submit the `code` the user pasted from the auth page. |
-| `GET /code-sessions/:id/output` | `code-sessions:read` | Terminal output. Use `afterSeq` to poll for new chunks. |
-| `POST /code-sessions/:id/deploy` | `code-sessions:deploy` | Deploy the session's workspace as an app (zip, build, deploy). See `references/apps.md`. |
+| `GET /code-sessions/:id/output` | `code-sessions:read` | The interactive terminal's output. Use `afterSeq` for new chunks. |
+| `POST /code-sessions/:id/deploy` | `code-sessions:deploy` | Ship the session's code as its ONE app: the workspace syncs its project volume, the app builds from it and deploys when built (202, the app). The first deploy creates the app; later deploys update the same app. Optional `folderPath` (the folder holding `strongly.manifest.yaml`). 409 while a deploy is starting. See `references/apps.md`. |
 | `DELETE /code-sessions/:id` | `code-sessions:write` | End the session and stop the workspace. |
 
 ```bash
@@ -489,9 +491,16 @@ SID=$(curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/library/templates/platform-react-starter/use" | jq -r '.data.sessionId')
 
 curl -s "${auth[@]}" "$BASE/code-sessions/$SID/status" | jq '.data.status'   # until ready
-curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"text":"add a GET /health endpoint returning 200"}' \
-  "$BASE/code-sessions/$SID/inputs"
+WS=$(curl -s "${auth[@]}" "$BASE/code-sessions/$SID" | jq -r '.data.workspaceId')
+# The task as ONE command: it ends when Claude Code's task ends (Codex: codex exec
+# --dangerously-bypass-approvals-and-sandbox -). 202 while it runs: follow
+# GET /workspaces/$WS/executions/<_id>?cursor=<meta.nextCursor> until nextCursor is null.
+jq -n --arg c "cd /volumes/local/dashboard/code && claude -p --output-format json --dangerously-skip-permissions <<'STRONGLY_TASK'
+add a GET /health endpoint returning 200
+STRONGLY_TASK" '{command: $c}' | curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" -d @- "$BASE/workspaces/$WS/execute"
+# Then the project's own checks the same way, e.g. {"command": "cd /volumes/local/dashboard/code && npm test && npm run build"};
+# deploy only once they exit 0.
 ```
 
 **New or existing project.** Ask the user which. Without `projectId` the template
@@ -508,21 +517,21 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/library/templates/platform-react-starter/use" | jq '.data | {projectId, codeFolder, sessionId}'
 ```
 
-Login is the user's own Claude account: Strongly supplies no credential. Relay the
-`authUrl` as a clickable link, take the code the user pastes back, and submit it
-with `login-code`. For Codex (`state: "terminal"`), drive `codex login` through the
-terminal endpoints (`POST /code-sessions/:id/inputs`, `GET /code-sessions/:id/output`).
+Login is the user's own account: Strongly supplies no credential. Relay the
+`authUrl` as a clickable link. Claude Code: take the code the user pastes back and
+submit it with `login-codes`. Codex: relay `userCode` too; Codex finishes by itself
+once the user approves, and the login call then answers `authenticated`.
 
 **The `react-starter` app template is deploy-ready.** It is a verified Strongly
 starter app that already solves serving behind the proxy: a proxy-safe relative
 base path, the signed-in-user identity read, a `STRONGLY_SERVICES` client, and a
 `/health` endpoint (see `references/apps.md`). Claude Code EXTENDS it, so you do
-not hand-write the proxy recipe. `deploy` returns the new app id:
-`{ sessionId, appId, deploymentId, buildId, status }`.
+not hand-write the proxy recipe. `deploy` answers the session's app (202); follow it
+with `GET /apps/:id` until its build and rollout ended.
 
 ### Deploy an app that needs a database (Postgres, etc.)
 
-`POST /code-sessions/:id/deploy` builds the app from your workspace code ALONE
+`POST /code-sessions/:id/deploy` builds the app from the project volume's code ALONE
 (name + description). It does NOT attach any addon, data source, or model, so the
 app ships with no database unless you wire one. Do it as an explicit step, in
 order:
@@ -562,5 +571,5 @@ DB attached to a session-deployed app needs the connect-then-redeploy step above
 - [ ] A size is the whole workload (helpers come out of it); check `GET /compute/pools` `allowedSizes` (`maxCpu`, `maxMemoryGib`, `maxDiskGib`, `maxGpus`) before a large size, since a bigger one is refused 400.
 - [ ] Pre-warm a pool with a valid `workloadType` and `count` in 1-5.
 - [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume. A project's volume is used only in its own project (a grant lets people work with it there, never elsewhere); a shared volume is usable anywhere (any project's workspaces and jobs, apps, fine-tuning, AutoML, Data Forge) by its owner and the people it is shared with. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and the shared volumes chosen for it (`sharedVolumeIds`) at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a volume kept from a deleted project) on its next start.
-- [ ] Code sessions: send natural-language tasks (not raw shell) to the assistant terminal; login uses the user's own Claude account; deploy an app via `/code-sessions/:id/deploy` and see `references/apps.md`.
+- [ ] Code sessions: give the coding agent each task as one command (`POST /workspaces/:id/execute` with `claude -p` / `codex exec`), run the project's tests the same way until they pass, then deploy via `/code-sessions/:id/deploy` (the same app every time); login uses the user's own account; see `references/apps.md`.
 - [ ] A code-session deploy wires NO services: to add a database afterwards, add the addon id to the app (`connect/:appId` or `PATCH /apps/:id {addons}`) AND redeploy so `STRONGLY_SERVICES` regenerates; or declare it up front (`/apps/upload` `metadata={"addons":[...]}`, or `deploy.json` for a wizard deploy). The app reads the connection from `STRONGLY_SERVICES`.
