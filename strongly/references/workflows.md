@@ -615,8 +615,9 @@ Values are strings. A name the sandbox sets (`PATH`, `HOME`, `PYTHONPATH`,
 are when it starts. They are not part of a version (a restore keeps the current
 ones), `GET /workflows` lists omit them, and a duplicate, clone, template or
 export carries the names with empty values, never a value. `POST /workflows`
-takes `environmentVariables` too. SDK: `client.workflows.update(wid,
-environment_variables={"MY_DATA_KEY": key})`.
+and `POST /workflows/build` take `environmentVariables` too, checked the same
+way. SDK: `client.workflows.update(wid, environment_variables={"MY_DATA_KEY": key})`
+(and `environment_variables=` on `create` and `build`).
 
 ### Secrets (batch, write-only)
 
