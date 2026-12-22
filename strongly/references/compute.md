@@ -3,14 +3,14 @@
 Strongly **compute** is managed infrastructure a user runs interactively or wires
 into their work: **workspaces** (a JupyterLab, VS Code, RStudio or custom IDE),
 saved **environments** (a size, and optionally a custom image), attached
-**compute clusters** (Ray, Dask, Spark), **node pools** (pre-warmed capacity per
-workload), **volumes** (a project's volume: a git code half plus a per-file
+**compute clusters** (Ray, Dask, Spark), **node pools** (the machines each kind
+of workload runs on), **volumes** (a project's volume: a git code half plus a per-file
 versioned data half; a volume created as shared: the data half only), and
 **code sessions** (a coding-assistant CLI driven over a workspace terminal).
 
 Read this when the task is: creating or starting a workspace, sizing it from a
-saved environment or a custom image, attaching a distributed cluster, pre-warming
-nodes for a workload, creating or sharing a volume (volumes mount automatically,
+saved environment or a custom image, attaching a distributed cluster, finding
+what machines a workload may run on, creating or sharing a volume (volumes mount automatically,
 there is no attach step), or running
 Claude Code / Codex in a workspace through a code session.
 
@@ -175,7 +175,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 
 ---
 
-## 4. Node pools (pre-warmed compute)
+## 4. Node pools
 
 GPU types come from the admin Compute selection: `GET /compute/gpu-options`
 (`compute:read`, any user; STAN `list_gpu_options`, SDK `client.compute.list_gpu_options()`)
@@ -574,7 +574,6 @@ DB attached to a session-deployed app needs the connect-then-redeploy step above
 - [ ] Custom-image environments: poll `GET /environments/:id` for `build_status: "success"` before binding.
 - [ ] Attach a Ray / Dask / Spark cluster via the `cluster` object on `POST /workspaces`, not a separate endpoint.
 - [ ] A size is the whole workload (helpers come out of it); check `GET /compute/pools` `allowedSizes` (`maxCpu`, `maxMemoryGib`, `maxDiskGib`, `maxGpus`) before a large size, since a bigger one is refused 400.
-- [ ] Pre-warm a pool with a valid `workloadType` and `count` in 1-5.
 - [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume. A project's volume is used only in its own project (a grant lets people work with it there, never elsewhere); a shared volume is usable anywhere (any project's workspaces and jobs, apps, fine-tuning, AutoML, Data Forge) by its owner and the people it is shared with. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and the shared volumes chosen for it (`sharedVolumeIds`) at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a volume kept from a deleted project) on its next start.
 - [ ] Code sessions: give the coding agent each task as one command (`POST /workspaces/:id/execute` with `claude -p` / `codex exec`), run the project's tests the same way until they pass, then deploy via `/code-sessions/:id/deploy` (the same app every time; the first deploy gives the app's size, `environmentId` or `cpu` + `memory`); login uses the user's own account; see `references/apps.md`.
 - [ ] A code-session deploy wires NO services: to add a database afterwards, add the addon id to the app (`connect/:appId` or `PATCH /apps/:id {addons}`) AND redeploy so `STRONGLY_SERVICES` regenerates; or declare it up front (`/apps/upload` `metadata={"addons":[...]}`, or `deploy.json` for a wizard deploy). The app reads the connection from `STRONGLY_SERVICES`.
