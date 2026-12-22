@@ -582,7 +582,7 @@ the queue itself (an sqs-dest / rabbitmq-dest / kafka-dest node), not through th
 | GET | `/workflows/:id/status` | Deployment status, pod/replica health, and the `invocation` block |
 | POST | `/workflows/:id/stop` | Scale to zero, $0 cost, deployment preserved (202) |
 | POST | `/workflows/:id/start` | Scale a stopped workflow back up (202; `replicas`) |
-| POST | `/workflows/:id/undeploy` | Tear down the pod |
+| POST | `/workflows/:id/undeploy` | Tear down the pod, or the schedule. This is how a scheduled workflow is stopped (`/stop` answers 409: it has no pod to scale) |
 | PATCH | `/workflows/:id` | Set the workflow `status` (`draft`, `active`, `paused`), with any other field |
 | GET · PUT | `/workflows/:id/lifecycle` | Get / set the lifecycle policy (`always-on`, `idle-shutdown`, `on-demand`, `scheduled-window`; PUT takes `type`, `idleTimeoutMinutes`, `schedule`) |
 | GET | `/workflows/:id/logs` | Recent worker pod logs (`lines`, `container`) |
