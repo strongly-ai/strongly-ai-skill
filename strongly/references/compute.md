@@ -59,7 +59,7 @@ take their share out of it).
 | `PATCH /workspaces/:id` | `workspaces:write` | Update `name`, `description`, its services (`addons`, `dataSources`, `aiGateways`, `mlModels`, `workflows`, `featureStores`, `agents`; each add-on's and data source's Python client is installed at start), `codingAssistants` (at most one), `skillIds` and `assistantModelId` (Cline's model) (from the next start or restart), or `environmentVariables` (before its first start). `workspaceVolumeSize` (e.g. `"40GB"`) grows the persistent `/workspace` disk at any time, in any status (`stopped` and `error` too); it never shrinks: a size not larger than the current one is `400`, and so is any size on a workspace on a compute cluster (it has no fixed disk: its shared storage grows as it is used). While the disk grows the workspace carries `diskGrowth` `{ to, since, waiting }` (absent once it has the size), and another size meanwhile is `409`. A workspace whose disk filled up is recovered by growing it. CPU, memory, GPU, IDE and image are fixed at create. |
 | `DELETE /workspaces/:id` | `workspaces:write` | Delete. |
 | `POST /workspaces/:id/start` | `workspaces:write` | Start a stopped workspace. A CPU size larger than every machine its pool may start is refused `400`, naming the largest size that runs in CPU and memory (`GET /compute/pools`). |
-| `POST /workspaces/:id/stop` | `workspaces:write` | Stop a running workspace. |
+| `POST /workspaces/:id/stop` | `workspaces:write` | Stop a workspace that is running, starting or in error. |
 | `POST /workspaces/:id/restart` | `workspaces:write` | Restart. |
 | `GET /workspaces/:id/status` | `workspaces:read` | Live status (poll this until running). |
 | `GET /workspaces/:id/metrics` | `workspaces:read` | CPU / memory usage. |

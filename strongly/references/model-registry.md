@@ -360,7 +360,7 @@ curl -s -X DELETE "${auth[@]}" "$BASE/mlops/models/$MODEL_ID"  # delete
 | POST | `/mlops/models/:modelId/versions/:id/deploy` | Set active + deploy that version |
 | POST | `/mlops/models/:id/deploy` | Deploy the model for inference |
 | PATCH | `/mlops/models/:id/serving` | Change how it is served (strategy, schedule, spot) without deploying |
-| POST | `/mlops/models/:id/stop` | Stop the serving pod |
+| POST | `/mlops/models/:id/stop` | Stop it whatever it is doing (running, idle, building, deploying, starting, failed) |
 | POST | `/mlops/models/:id/start` | Start a stopped model |
 | POST | `/mlops/models/:id/predict` | Run inference on a deployed model |
 
