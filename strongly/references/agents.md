@@ -104,7 +104,10 @@ for any agent whose users are not the platform's builders), `referenceKey` (e.g.
 `heartbeat` (`{ enabled, cron }` for autonomous wakeups; the cron runs in the
 agent's `timezone`, and `heartbeat.timezone` no longer exists),
 `connectors[]`, `training` (`{ memory[], rules[], skills[], tasks[] }`),
-`sharedLinkedIds[]`, `builtInTools` (`{ disabled: [...], readOnlyFamilies: [...] }` over families
+`sharedLinkedIds[]`, `knowledgeBaseIds[]` (the knowledge bases it has from its first start,
+each one you may use, else `404 not-found` and no agent is created), `encryptConversations`
+(each person's conversations, memory, tasks and files encrypted with their own key; fixed at
+creation, default `false`), `builtInTools` (`{ disabled: [...], readOnlyFamilies: [...] }` over families
 `memory|rules|skills|tasks|prompts|artifacts|preferences|computer|code_execution`,
 default is ALL disabled; `readOnlyFamilies` lists enabled families the agent may only
 read: `skills`, so it reads and follows skills and never creates, changes, deletes or
@@ -914,7 +917,8 @@ collection. There is no separate vector database to set up or run.
    source: "knowledge", emitted_at }`. `replacement: true` on `failed` means the replacement the
    document waited for failed (the document keeps its old content). The event carries no name
    or failure text: read the document with the `GET` above.
-3. Give the agent the knowledge base: `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
+3. Give the agent the knowledge base: `knowledgeBaseIds` on `POST /agents` for a new agent; for one
+   that exists, `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
    (the complete list; each one added must be one you may use). A running agent gets its
    knowledge tools at the next restart (`POST /agents/:id/redeploy`, or Settings, Apply
    changes).
