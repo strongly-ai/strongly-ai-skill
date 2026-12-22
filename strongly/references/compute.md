@@ -195,9 +195,10 @@ the scheduler's reasons). On a multi-tenant install anyone but a platform admin 
 organizations' load). Use it to confirm machines scaled down or why a workload waits. What runs
 one resource now: `GET /workspaces/:id/pod`, `/apps/:id/pod`, `/addons/:id/pod`,
 `/ai-gateway/models/:id/pod`, `/mlops/models/:id/pod`, `/avatars/:id/pod`,
-`/workflow-tools/:id/pod`, `/jobs/:jobId/executions/:id/pod`. A
-workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
-on spot).
+`/jobs/:jobId/executions/:id/pod`. A
+workspace runs in `user-workspaces`, a job run in `user-jobs`, an app in
+`user-apps`, an add-on in `user-addons`, an agent in `user-agents`, a workflow in
+`user-workflows`, a CPU model in `ai-cpu`; anything with a GPU runs in `ai`.
 
 **Sizes are the whole workload.** The CPU, memory, GPU count and disk set on a workspace,
 job, app, add-on, self-hosted model, fine-tuning run or deployed workflow are its WHOLE size.
