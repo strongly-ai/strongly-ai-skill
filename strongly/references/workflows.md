@@ -655,6 +655,24 @@ node code. SDK: `client.workflows.set_secret(wid, "PACER_PASSWORD", value)`,
 `list_secrets(wid)`, `delete_secret(wid, name)`. STAN: `set_workflow_secret`,
 `list_workflow_secrets`, `delete_workflow_secret`.
 
+### Read a knowledge base in a run
+
+The `knowledge-search` node reads a knowledge base (Library > Knowledge); no agent,
+vector database or embedding step is needed. Config: `knowledgeBaseSource` (`picked`,
+the default, or `input`: each run's `knowledge_base_id`), `knowledgeBaseId`,
+`operation` and `maxResults` (per question, 1-200, default 10). Input `query` is one
+question or a list of them.
+
+- `operation: "search"`: the best matching passages for each question.
+- `operation: "read"`: every section, for a question about the whole knowledge base
+  (every clause, all, how many). Charged as model use.
+
+Map its `context` (the questions with their passages and sources, as text) into the
+next `llm` node's prompt. `results` is the same as data, `unanswered` lists the
+questions nothing was found for, and `complete` is `false` when `not_included` names
+documents or sections that were not read. The `knowledge-document` node writes
+documents into a knowledge base; it reads nothing.
+
 ### Chain workflows and alert on run ends
 
 When a run ends the platform emits `workflow.completed` (completed,
