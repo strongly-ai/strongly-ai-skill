@@ -78,13 +78,18 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   in the references are for the REST API only.
 - **Hand multi-step builds to STAN when the user asks for STAN.** `ask_stan`
   starts or continues a STAN session (a new one needs a chat `modelId` from
-  `list_ai_models`) and returns STAN's answer with the session's link in the
-  dashboard; give the user that link.
+  `list_ai_models`) and answers at once with a `runId` and the session's link
+  in the dashboard: give the user that link. Then call `ask_stan` with only
+  that `runId` to wait for STAN's answer. STAN goes on whatever happens to the
+  wait: if it ends early (your client's own time limit) or answers that STAN is
+  still working, call it again with the same `runId`; never ask the same thing
+  anew, which starts a second run.
 - **Training calls wait for the training.** Over the MCP server,
   `create_fine_tuning_job`, `create_automl_job` and `run_job` (like `deploy_app`
   and `execute_workflow`) are followed to their end: a task (`tasks/get`) for a
   client that takes tasks, otherwise the call itself is held with progress
-  until the job or run ends (no deadline). A failure ends it at once, as an
+  until the job or run ends (no deadline); a client that asks for no progress
+  is answered at once with the read that follows it. A failure ends it at once, as an
   error with `failure`: the phase, the error, the log lines, how the worker
   ended, the cause and two things to try (STAN's `training-debug` playbook).
   Offer those two options to the user; do not poll or sleep yourself.
