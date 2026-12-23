@@ -591,6 +591,28 @@ the queue itself (an sqs-dest / rabbitmq-dest / kafka-dest node), not through th
 
 To delete: undeploy, stop any running execution, then `DELETE /workflows/:id`.
 
+### The code node
+
+Type `code`. Config: `mode` (required) and `code` (Python). With
+`runOnceForAllItems` the body runs once and reads `items`, every input item
+(`item` is the first); with `runOnceForEachItem` it runs once per item and reads
+`item` and its `index` (there is no `items`). It assigns its output to `result`.
+The items are the list mapped to the node's `items` input (`inputMappings`:
+`{"items": "data.rows"}`); with nothing mapped, the whole input is one item.
+
+**No imports work, `import json` included**: any `import` fails the run, and
+nothing refuses it when the workflow is saved or validated. Already there:
+`json`, `re`, `datetime` (the class: `datetime.utcnow()`), `os.environ` (the
+workflow's environment variables and secrets, nothing else of `os`),
+`metric(name, value, unit)`, and Python's basic built-ins and exception classes.
+No files, no network: to call a web address, use a REST API node (type `api`,
+category sources) and connect it to the code node.
+
+```json
+{"mode": "runOnceForAllItems",
+ "code": "result = [{'id': t['id'], 'title': t['title'].strip()} for t in items if t.get('open')]"}
+```
+
 ### Environment variables (batch)
 
 A batch workflow has its own environment variables, for the code its author
