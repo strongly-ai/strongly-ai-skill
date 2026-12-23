@@ -115,11 +115,12 @@ the check cannot be reached; there are no built-in rules. Only published policie
 | Field | Values |
 |---|---|
 | `id`, `name` | the rule's id (unique in the policy) and the name every ask and refusal shows |
-| `match.effects` | any of `delete`, `destructive` (deletes, overwrites or ends), `send`, `spend`, `write` (anything not read-only), as the tool declares them |
+| `match.effects` | any of `delete`, `destructive` (deletes, overwrites or ends), `send`, `spend`, `write` (anything not read-only), `read`, `undeclared` (the tool declares none of these), `any` (every call), as the tool declares them |
 | `match.tools` | tool names; a rule matches at least one effect or tool |
 | `match.runKinds` | `chat` (web chat, iPhone app), `api` (REST / SDK), `visitor` (website visitors), `autonomous` (heartbeats, tasks, workflow triggers, other agents, inbound channels); none = all |
 | `match.recipientOutsideOrganization` | `true`: only a send to someone who is not a user of the agent's organization (or to undeclared recipients) |
 | `match.amountAbove` | `{ value, unit }`: only a spend above it (or of an undeclared amount, or another unit) |
+| `match.afterOutsideContent` | `true`: only once the conversation holds outside content (a result of a connector, an MCP server, a workflow, the web, a computer or code the agent ran, or a message a visitor, a workflow or another agent wrote); the owner's knowledge bases, memories, tasks and artifacts do not count |
 | `onMatch` | `require-approval` or `refuse` (never runs) |
 | `approvers` | `runPerson` (the chat's person; the agent's owner for autonomous and visitor runs) or `reviewers` |
 | `reviewers` | `{ entries: [{type: user\|role\|group, identifier, isActive, canDelegate}], approvalLogic: all\|any\|majority }`, required when reviewers approve or an outcome is `reviewers` |
