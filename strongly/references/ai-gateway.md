@@ -296,7 +296,8 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `POST /ai-gateway/audio/translations` | Speech to English text (multipart) | `model`, `file` |
 | `POST /ai-gateway/audio/speech-to-speech` | Voice changer: an audio clip spoken in another voice (multipart, returns binary audio) | `model`, `file`, `voice`, `output_format` (`mp3_44100_128`, `pcm_16000`, ...) |
 | `POST /ai-gateway/ocr` | A document's or image's text as markdown per page (Mistral OCR wire format) | `model`, `document` (`{type: document_url, document_url}` or `{type: image_url, image_url}`, a link or `data:` URL) |
-| `POST /ai-gateway/generations/images` | Image generation | `model`, `prompt`, `n`, `size` |
+| `POST /ai-gateway/generations/images` | Image generation, or editing the pictures given | `model`, `prompt`, `image_urls?` (an https URL or a `data:image/` URI each), `n`, `size` (an edit without one keeps the picture's shape) |
+| `POST /ai-gateway/generations/3d` | A 3D file (GLB) of a picture, or rigging (async job, its `result.url` the file) | `model`, and the one input the model takes: `image_url` (https or `data:image/`) or `model_url` (a GLB: https or `data:model/gltf-binary`) |
 | `POST /ai-gateway/generations/videos` | Video generation (async job; follow with `GET /ai-gateway/generations/:id` until `completed`, its `result.url` the video, or `failed`) | `model`, `prompt`, `duration?`, `aspect_ratio?`, `image_url?` (image to video: an https URL, or a `data:image/` URI where the model takes image data) |
 | `POST /ai-gateway/generations/music` | Music generation (async job) | `model`, `prompt` |
 | `POST /ai-gateway/generations` | Unified generation (async job) | `model`, `prompt`, `type` (required: image, video or music), `parameters?` |
@@ -306,7 +307,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `POST /ai-gateway/decisions` | One-pass typed answers with probabilities, no text (a `modelType: decision` model; see "Decision models" below) | `model`, `state` (string, object or array), `questions` (`{key: {type, instructions, criteria}}`) |
 | `POST /ai-gateway/tokenize` | Token count + `max_model_len` | `model`, `prompt` |
 
-All inference routes need scope `ai-gateway:inference`. Video and music
+All inference routes need scope `ai-gateway:inference`. Video, 3D and music
 generation return an async job: poll `GET /ai-gateway/generations/:id` until it
 completes.
 
