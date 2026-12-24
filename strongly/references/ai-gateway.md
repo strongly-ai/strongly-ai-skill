@@ -105,6 +105,14 @@ stay readable); `none` keeps only usage, no prompt or response. Any other
 value is refused (`promptStorage: must be one of stored, encrypted, none`).
 `GET` always returns it. An app with sensitive data keeps its own sessions and
 history.
+`webSearch` (chat models; `{ mode, approvedSites }`, change it later with
+`PATCH`, the next call follows it) says how the model searches the web when a
+request sends `web_search_options`: `off` never (the request is answered without
+a search), `native` with its vendor's own search, `strongly` with Strongly's,
+which needs a model that can call tools. Left out at create it is `native` where
+the vendor has a search, else `strongly`. `approvedSites` (up to 100 bare
+domains, each with its subdomains; empty for any site) are the only sites it may
+search. A setting the model cannot have is refused, naming the one to choose.
 
 ```bash
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gateway/models" \
@@ -145,7 +153,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `GET /ai-gateway/models/providers` | Distinct third-party providers + counts | `ai-gateway:read` |
 | `GET /ai-gateway/models/certified` | Curated third-party catalog (`provider`, `modelType`, `capability`); a Bedrock model also has `maker` and `regions` (the AWS Regions it is served in) | `ai-gateway:read` |
 | `GET /ai-gateway/models/prebuilt` | Self-hosted prebuilt templates (`category`, `provider`), each with its `certifiedEnvironment` (`modelType`, `engine`, `port`, `instanceType`, `resources`, a chat model's `contextWindow`, `maxOutputTokens` (the default a model created from it records: a quarter of the context window for vLLM), `maxOutputCeiling` (the most it may be set to: the whole context window for vLLM), `limitsSource`): a deploy records these, never enter them | `ai-gateway:read` |
-| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `region` (Bedrock only, required there), `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`) | `ai-gateway:write` |
+| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `region` (Bedrock only, required there), `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`, `webSearch`) | `ai-gateway:write` |
 | `GET /ai-gateway/models/:id` | Full model detail; a chat model's `maxOutputCeiling` is the most `maxOutputTokens` may be set to (a vLLM model's context window, a third-party model's certified cap; `null` when nothing records one) | `ai-gateway:read` |
 | `GET /ai-gateway/models/:id/options` | Model options (voices, languages, ...) | `ai-gateway:read` |
 | `PATCH /ai-gateway/models/:id` | Update name/description/parameters/`cache_config`, and a chat model's `maxOutputTokens` up to its `maxOutputCeiling` (the model page's Settings tab sets the same); a Bedrock model's `region` | `ai-gateway:write` |
