@@ -318,7 +318,8 @@ Heartbeat > "Task retries": how many times a failed fire of its tasks is tried a
 the task sets its own `retries`; no redeploy; see library.md), `parallelHelpers` (boolean,
 `false` by default; Capabilities > "Helpers": the agent splits a hard question into parts,
 helpers look them up at the same time and only read, and the agent writes one answer; their
-tokens count on the same run; needs a redeploy), `contextPolicy`,
+tokens count on the same run, and an agent already runs independent lookups at the same time
+without helpers, so compare time and tokens before keeping it on; needs a redeploy), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
