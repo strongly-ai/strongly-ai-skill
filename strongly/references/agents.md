@@ -134,7 +134,12 @@ Reference-agent starting points (for prefilling the wizard) are served by
 
 The connectors an agent can be given, and the fields each asks for, come from
 `GET /agents/connectors` (a plain array of categories, each with its
-`connectors[]`): a connector backed by a workflow node asks for that node's
+`connectors[]`; `search` finds one by name). Every app, database and storage node a
+workflow can use is in it, and an agent runs the same node: the agent picks the
+operation and writes the query, and never picks the account or the database. A
+database or storage connector asks for `dataSourceId`, or for `connectionType`
+(`addon` or `datasource`) with `addonId` or `dataSourceId`: send the id of the
+data source or running add-on the user named. A connector backed by a workflow node asks for that node's
 connection fields (`fields[]`: `key`, `label`, `type`, `required`, `default`,
 `options`, `showIf`, `secret`), so the API Caller asks for `target`, `appId` and
 `appPath`, and SMTP for its host, port, user and password. Send one as
@@ -1323,7 +1328,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/demote` | Turn an agent back into a workflow; answers the workflow |
 | GET | `/agents/name-availability` | Check a name (`name`) |
 | GET | `/agents/templates`, `/agents/templates/:key` | Reference agent payloads (`iris`, `atlas`, `sage`, `aria`) |
-| GET | `/agents/connectors` | The connectors an agent can be given, by category, each with the fields it asks for |
+| GET | `/agents/connectors` | The connectors an agent can be given, by category, each with the fields it asks for (`search`: by name) |
 | GET·POST | `/agents/:id/test-cases` | Its test set: `{ name, input (the question), mustContain (the facts the answer must carry), source }`; `source` `{ type: "knowledge", knowledgeBaseId }`, `{ type: "run", threadId, messageId }` (copied from the thread) or `{ type: "invented" }` |
 | GET·PATCH·DELETE | `/agents/:agentId/test-cases/:id` | One test case (a change clears `lastResult`) |
 | POST | `/agents/:agentId/test-cases/:id/score` | `{ threadId, runId }`: score the answer of the run that answered its question, fact by fact (judge `contains`, no model); answers `{ testCase, previousResult }`. Re-run the set after a change of model, prompt or knowledge |
