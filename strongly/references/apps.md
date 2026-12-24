@@ -280,8 +280,8 @@ until [ "$(curl -s "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/syncs/$SYNC_ID" 
 # 2) Find the volume id (by name) and create the app from it. folderPath is the
 #    folder inside the volume's code that holds strongly.manifest.yaml; omit it
 #    when the app is the whole code. The app needs a size: environmentId, or cpu + memory.
-#    The size is the whole app: it must be more than the platform's share beside the app
-#    (GET $BASE/apps/minimum-size: platform, or withVolumes when it mounts volumes).
+#    The size is the whole app: it must be more than the platform's share beside the app,
+#    or the request is refused naming that share.
 #    To give the app data, pick SHARED volumes in "volumes" (each at
 #    /volumes/shared/<name>/data): a project volume is refused (400 naming it as a
 #    project volume) until it is changed to shared (compute.md section 5). Also set a
