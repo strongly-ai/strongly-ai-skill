@@ -59,7 +59,7 @@ A create leaves the agent in DRAFT (not running). Bringing it LIVE is `start`,
 An agent always runs as its OWNER, whoever starts it: its identity, its
 services and its usage are the owner's (a clone's, its user's), on every start,
 stop, redeploy, wake and base sync. Only its owner and the owner of the app it
-belongs to may start, stop or redeploy it (403 otherwise);
+belongs to may start, stop, wake or redeploy it (403 otherwise);
 each is in the audit log with the caller and the owner.
 
 ---
@@ -313,7 +313,12 @@ agent may send its person Agent Inbox messages, updates or questions, which they
 the chat the message opens), `agentMessagesStartRuns` (boolean, `false` by default; `GET`
 returns it; Personality > "Messages from other agents start a run": a direct message another
 agent sends this one also runs on it, as its owner, in its conversation "Messages from
-<sender>"; applies from the next message, no redeploy), `contextPolicy`,
+<sender>"; applies from the next message, no redeploy), `taskRetries` (0 to 10, 0 by default;
+Heartbeat > "Task retries": how many times a failed fire of its tasks is tried again, unless
+the task sets its own `retries`; no redeploy; see library.md), `parallelHelpers` (boolean,
+`false` by default; Capabilities > "Helpers": the agent splits a hard question into parts,
+helpers look them up at the same time and only read, and the agent writes one answer; their
+tokens count on the same run; needs a redeploy), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
@@ -326,10 +331,14 @@ model sets it to that limit), `responseFormat`,
 `builtInTools` (`tasks` cannot be disabled while the agent or a clone of it has an open or
 fired task: `409 invalid-state`; complete or delete them first), `knowledgeBaseIds`, and the runtime: `onDemandMode` `always-on` (it
 stays running) or `on-demand` (it sleeps after `idleTimeoutSeconds`, at least 60,
-without work, and wakes ONLY for a chat message, an answer to a run waiting on its
-person (approve, reject or cancel), or a due heartbeat or scheduled task). Signing
+without work, and wakes for a chat message, an answer to a run waiting on its
+person (approve, reject or cancel), a due heartbeat or scheduled task, or
+`POST /agents/:id/wake`). Signing
 in, opening an app, page loads, platform updates, redeploys and resizes never wake
-it; a redeploy or resize of a sleeping agent applies at its next wake. The first
+it by themselves. The wake call has a sleeping agent ready before its user writes: it
+answers `{ id, state }` at once (`woken`, `waking`, `up`, `restarted`), starts the idle
+time again, is safe to repeat, and never starts a stopped or never-started agent (409:
+use `start`); 402 when out of credit. A redeploy or resize of a sleeping agent applies at its next wake. The first
 chat after a sleep streams `thread.run.waiting_for_pod` ("starting up"), then
 `thread.run.pod_ready`, then the answer (a failure is an `error` event). There is no deadline: a slow cold start (a new node or
 new images, can be minutes) still answers; the run fails only when the agent can
@@ -588,6 +597,10 @@ The `computer` tool counts only an unbroken row of the same action (screenshots
 8 / 10). A tool failing 4 times in a row gets a notice, 8 disables it for the run.
 Every call of the reply the guard stops gets a `thread.run.tool_result`
 (`status: failed`, `output.loop_stopped: true`), so no tool card stays running.
+Pair a result with its call by `tool_call_id` (the `thread.run.tool_call` event's
+`id`): calls made together answer in any order. An app that shows an answer's
+sources reads them from these results or, after a lost stream, from the answer's
+`toolCalls` on the thread; both hold the helpers' calls too, each with `helper`.
 
 **An agent asks before an action only when a governance policy says so.** There is
 no built-in confirm: an agent with no governance policy on its calls runs every tool at
@@ -735,6 +748,7 @@ backend-unavailable` means the agent's state could not be read: ask again.
 | `id`, `name`, `arguments` | The call's id (as in its `thread.run.tool_call` event), the tool, and what it was called with (the tool's own keys) |
 | `status`, `durationMs` | `completed` or `failed`, and how long it took |
 | `iteration` | The model turn that asked for it |
+| `helper` | Only on a call one of the run's helpers made: its `number` in `helpers` |
 | `notRun` | Why it was answered without running: `not_executed` or `rule_refused` |
 | `resultChars`, `resultTokens` | The result's size as the model got it |
 | `resultSummarised`, `fullResultChars` | A summary stood in for a result too large for the context, and the whole result's size |
@@ -1334,6 +1348,7 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/start` | Start it |
 | POST | `/agents/:id/redeploy` | Restart a running agent to apply pending changes |
 | POST | `/agents/:id/stop` | Stop it |
+| POST | `/agents/:id/wake` | Wake it when asleep, answered at once (`id`, `state`) |
 | GET | `/agents/:id/status` | Live status (poll to `healthy`) |
 | GET | `/agents/:id/logs` | A page of log lines from the newest (`limit`, `cursor`, `since`, `q`, `container`) |
 | GET | `/agents/:id/log-stream` | Follow the log live (Server-Sent Events; `Last-Event-ID` resumes; `lines`, `since`, `container`); see apps.md |

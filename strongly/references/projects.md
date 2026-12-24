@@ -30,7 +30,9 @@ Ids are opaque strings (for example `project-vHPyNBcx3RSxs6Nsv`); take them from
 
 ## 1. Project lifecycle
 
-Create with a `name` and `description`; everything else is optional. Listing
+Create with a `name` (at most 100 characters, unique among the organization's
+projects) and `description`; everything else is optional. The project's volume is
+created with it: when that cannot be, the create fails and nothing is made. Listing
 supports `q` (name/description), plus `status`, `category`, and `tag`
 filters, with `limit`/`cursor` paging.
 
@@ -56,7 +58,8 @@ curl -s "${auth[@]}" "$BASE/projects/$PID/activity?limit=25" | jq '.data'
 deletes the project with its jobs, workspaces, run history, board and activity.
 `volume` is required: `delete` removes the project's code/data volume and its
 data; `keep` keeps it as a shared volume owned by the project owner, code and
-data intact (its code read-only from then on). Ask the user which before deleting. `archive`
+data intact (its code read-only from then on). Ask the user which before deleting.
+A volume that was changed to shared is always kept, whichever you send. `archive`
 is a delete in all but the record: the project's workspaces are stopped and deleted, its jobs
 and their schedules deleted (live runs stopped, run history with them) and its board archived;
 its volume (code and data), record and activity are kept. No list, count or get shows an
@@ -131,9 +134,10 @@ Each workspace and ML job run mounts the project's volume at
 `/volumes/local/<name>`, always, and only the shared volumes chosen for it
 (`sharedVolumeIds`) at `/volumes/shared/<name>`, checked each time it starts. To reuse data
 across projects, create a **shared** volume (data only) via the compute API; to
-reuse code, share the project volume (others read its code, read-only). Either
-then mounts everywhere the user works. Code is written only in the project's own
-volume; see `references/compute.md`.
+reuse the project's own code or data elsewhere, change its volume to shared
+(`PATCH /volumes/:id {"scope":"shared"}`; others read its code, read-only; it
+cannot be undone, so ask first). A project's volume and the project have separate
+names: renaming the project does not rename its volume. See `references/compute.md`.
 
 ```bash
 curl -s "${auth[@]}" "$BASE/projects/$PID/volumes" | jq '.data'   # the project's volume
@@ -303,7 +307,7 @@ curl -s "${auth[@]}" "$BASE/projects/$PID/board/archived-cards?q=drift&limit=25"
 - [ ] Create with `name` + `description`; add `filesystemType:"github"` **and**
       `githubConfig` (with an existing `sshKeyId`) only for a repo-backed project.
 - [ ] `DELETE` needs `volume=delete|keep` (delete the project volume, or keep it
-      as a shared volume); use `archive`/`restore` for a recoverable project.
+      as a shared volume; one changed to shared is always kept); use `archive`/`restore` for a recoverable project.
 - [ ] A workspace or ML job mounts the project volume, and only the shared volumes
       in its `sharedVolumeIds` (none unless chosen); launch workspaces via
       `references/compute.md`.

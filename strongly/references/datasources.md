@@ -249,33 +249,33 @@ dataset. Reads need `data-forge:read`, writes need `data-forge:write`.
 curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/embedding-models"                     # models semantic chunking may use
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/ai-gateway/data-forge/projects" \
-  -d '{"name":"Handbook QA","chunk_strategy":"semantic","embedding_model_id":"<id>"}'   # -> project
+  -d '{"name":"Handbook QA","chunkStrategy":"semantic","embeddingModelId":"<id>"}'   # -> project
 curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/projects"                              # list
 curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/projects/$P_ID"                        # get (counts, config, exports)
 ```
 
-`chunk_strategy` is how documents are split: `semantic` (where the meaning
-shifts, by `embedding_model_id`, required with it), `heading` (one chunk per
+`chunkStrategy` is how documents are split: `semantic` (where the meaning
+shifts, by `embeddingModelId`, required with it), `heading` (one chunk per
 section), `paragraph` (the default) or `sliding_window` (fixed-size windows).
 Change it with `PATCH /ai-gateway/data-forge/projects/:id` (the project's id, `$P_ID`) `{"config":{...}}` (only the
 fields given change); it applies to documents parsed afterwards.
 
 **Documents (two-step upload).** Get a presigned URL, PUT the bytes to it, then
-register the document with the returned `s3_key`.
+register the document with the returned `s3Key`.
 
 ```bash
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/ai-gateway/data-forge/projects/$P_ID/uploads" \
-  -d '{"fileName":"handbook.pdf","mimeType":"application/pdf"}'      # -> upload URL + s3_key
+  -d '{"fileName":"handbook.pdf","mimeType":"application/pdf"}'      # -> upload URL + s3Key
 # PUT the file bytes to the returned URL, then:
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/ai-gateway/data-forge/projects/$P_ID/documents" \
-  -d '{"name":"handbook.pdf","mime_type":"application/pdf","file_size":12345,"s3_key":"…"}'
+  -d '{"name":"handbook.pdf","mimeType":"application/pdf","fileSize":12345,"s3Key":"…"}'
 ```
 
 **Parse, generate, review, export.** Parse documents into chunks, then start a
-generation with a teacher model (`teacher_model_id` from
-`GET /ai-gateway/data-forge/models`, `output_format` `chatml` or `alpaca`). Generation is
+generation with a teacher model (`teacherModelId` from
+`GET /ai-gateway/data-forge/models`, `outputFormat` `chatml` or `alpaca`). Generation is
 async; poll the generation by id.
 
 ```bash
@@ -283,14 +283,14 @@ curl -s -X POST "${auth[@]}" "$BASE/ai-gateway/data-forge/projects/$P_ID/parse" 
 curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/models"                      # teacher models
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
   "$BASE/ai-gateway/data-forge/projects/$P_ID/generations" \
-  -d '{"teacher_model_id":"<id>","output_format":"chatml","pairs_per_chunk":3}'   # -> generation
+  -d '{"teacherModelId":"<id>","outputFormat":"chatml","pairsPerChunk":3}'   # -> generation
 curl -s "${auth[@]}" "$BASE/ai-gateway/data-forge/projects/-/generations/$G_ID"                     # poll until complete
 ```
 
-Review the pairs (`GET .../pairs`, filter by `status`/`quality_min`/`difficulty`),
+Review the pairs (`GET .../pairs`, filter by `status`/`qualityMin`/`difficulty`),
 edit or accept/reject them (`PATCH /ai-gateway/data-forge/projects/-/pairs/:id`, or
-`POST .../pairs/bulk-action` with `action` + `pair_ids`), then export the accepted
-set (`POST .../exports` with a `format` such as `jsonl`, and `volumeId` of a SHARED
+`POST .../pairs/bulk` with `action` + `pairIds`), then export the accepted
+set (`POST .../exports` with `format` `chatml` or `alpaca`, and `volumeId` of a SHARED
 volume or `newVolumeName`; a project volume is refused with 400 naming it as a
 project volume) and fetch the versioned result (`GET .../exports/:version`). `GET .../analytics` gives status/quality/
 difficulty distributions; `GET .../generations/:id/logs` helps debug a stalled run.

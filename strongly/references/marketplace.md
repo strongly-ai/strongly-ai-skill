@@ -6,7 +6,7 @@ license, then **deploys** it into their own account. A deployed offering
 becomes a normal Strongly **app** (built, deployed, served behind
 the proxy), so once it is running you manage it exactly like any other app. The
 platform also ships installable **plugins** (platform extensions such as DataHub)
-that you install into your account rather than deploy as an app; see §6.
+that you install into your account rather than deploy as an app; see §7.
 
 Read this when the task is: browsing/searching the catalog, inspecting an
 offering before install, **deploying an offering and polling it to done**,
@@ -24,7 +24,7 @@ to `$HOST/api/v1`; inside Strongly the bearer is auto-injected at
 `auth=(-H "X-API-Key: $STRONGLY_API_KEY")` outside Strongly. Read scopes are
 `marketplace:read`; deploy and plugin install/change/uninstall
 need `marketplace:deploy`. Usage events are the exception: only the offering's own
-deployed app records them, through its platform connection (§5), never with an
+deployed app records them, through its platform connection (§6), never with an
 API key.
 
 ---
@@ -103,7 +103,7 @@ create. To provision a new addon first, see `references/addons.md`.
 ## 3. Deploy an offering  ← poll it to done, never assume success
 
 Deploy is **async**: the call returns **202 Accepted** immediately and the build
-runs in the background. Body requires `appName` (the name for the new app) and a
+runs in the background. Body requires `appName` (the offering's own `appName`, such as `blender`) and a
 `config` object. `config` must include `marketplaceItemId` and
 `termsAccepted: true`; the rest of `config` carries the wizard selections the
 offering declared (resources, addons, models, permissions) grounded from §1 and
@@ -146,12 +146,12 @@ offering does not offer, is a 400 naming it, answered before the 202: nothing is
 ```bash
 # Kick off the deploy (returns 202, body echoes appName + marketplaceItemId)
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"appName":"my-resume-app","config":{"marketplaceItemId":"'"$ITEM_ID"'","termsAccepted":true}}' \
+  -d '{"appName":"'"$ITEM_APP_NAME"'","config":{"marketplaceItemId":"'"$ITEM_ID"'","termsAccepted":true}}' \
   "$BASE/marketplace/deploy" | jq '.data'
 
 # An app offering with a GPU option and a volume (VoiceStudio)
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"appName":"my-voicestudio","config":{"marketplaceItemId":"'"$ITEM_ID"'","termsAccepted":true,
+  -d '{"appName":"voicestudio","config":{"marketplaceItemId":"'"$ITEM_ID"'","termsAccepted":true,
        "resources":{"cpu":"4","memory":"16GB","disk":"20GB","gpuType":"nvidia-t4"},
        "volumes":[{"id":"data","size":"50GB"}],
        "environmentVariables":{"VOICESTUDIO_DEFAULT_ENGINE":"omnivoice"}}}' \
@@ -232,7 +232,76 @@ in `deploy-config`).
 
 ---
 
-## 5. Report metered usage from a running offering
+## 5. Blender: install, start, connect, add-ons
+
+For "run Blender on Strongly", "Blender with Claude" or "my laptop is too slow for Blender".
+**Blender** (`appName: "blender"`) runs in the browser on a machine the user
+starts and stops. Once connected, you work in the scene they have open. Go in this order and
+skip what is already done.
+
+1. **Is it there?** `list_apps` with `q: "blender"`. Running: go to 4. Stopped: go to 3.
+2. **Install.**
+   - `list_marketplace_items` with `q: "blender"`, then `get_marketplace_item_deploy_config`
+     for the sizes and GPU types on offer. No item: this install does not offer it; say so.
+   - Ask the user for the size, with its cost, before you deploy: 4 CPU / 8 GB with no GPU for
+     modeling and small scenes; an NVIDIA T4 or L4 with 16 GB for Rendered view and short clips;
+     an A10G or L40S with 32 GB for large scenes. The GPU is fixed when the app is created.
+     Never pick a GPU for them.
+   - The user accepts the terms, not you: set `termsAccepted: true` only after they say so.
+   - `deploy_marketplace_app`:
+
+     ```json
+     {"appName": "blender",
+      "config": {"marketplaceItemId": "<item id>", "termsAccepted": true,
+                 "resources": {"cpu": "4", "memory": "16GB", "disk": "20GB", "gpuType": "nvidia-l4"},
+                 "volumes": [{"id": "data", "size": "50GB"}]}}
+     ```
+
+   - Poll `get_marketplace_deployment_status` until it is `complete`, then `get_app_status`
+     until the app runs. A GPU app can wait for a free machine of that type: report the reason
+     `get_app_status` gives, never call it ready.
+3. **Start** a stopped one with `start_app` (or `strongly apps start <app name>`; an app installed from the Marketplace is named
+   `blender-<id>`) and poll
+   `get_app_status`.
+4. **Give the user its address** and ask them to open it. Blender fills the page.
+5. **Connect**, from the user's AI tool over MCP. Nothing is clicked in Blender.
+   - Claude Code: give the user this command to run in their terminal, with the app's address filled
+     in. They put in their own Strongly API key; never ask them to paste it to you:
+     `claude mcp add --transport http blender https://<app address>/mcp --header "X-API-Key: <key>"`
+     Then they start Claude Code again with `claude --continue`, which keeps this conversation.
+   - Claude or ChatGPT: the owner opens `https://<app address>/connect`, clicks **Turn on**, adds
+     the address shown as a custom connector, then clicks **Allow**.
+6. **Check** that you now have the `blender` tools (Claude Code lists them under `/mcp`) and
+   make one small call before you promise anything.
+7. **Work in it.** Every file stays in the folder the connector names, written as a full path
+   without `../`. Every render, a still too, goes in the background
+   (`start_background_render`); `show_picture` shows you a finished frame.
+   How to build something that looks right:
+   - **Ask for one picture of the finished look**, or make one with the user, and build to it.
+   - **Write the sizes down first**: every part with its size, place and what it touches. The user
+     agrees to the list before you model.
+   - **One part at a time**, real units, edges beveled. Then check the whole: nothing floats,
+     nothing cuts through.
+   - **Look at a render after every change** beside the picture, and compare numbers (proportions,
+     gaps, brightness), not impressions. At most three rounds, then show the user. If you can start
+     a fresh agent, have it judge instead of you: at most five faults, each with a fix in numbers.
+   - **Model in code what a ruler can measure** (rooms, furniture, vehicles). People and animals
+     come out as toys: use a generator or a library, then clean, rig and light them in Blender.
+   - **Save a copy** under a new name before a large change. After a call that got no answer, look
+     at the scene before you repeat it: it usually finished.
+8. **Add-ons.** The user installs them in Blender, as on any computer: **Edit > Preferences > Get
+   Extensions** for Blender's catalog; **Repositories > + > Add Remote Repository** for a seller's
+   own (its address, and the access token the seller gave them); a `.zip` uploaded with the panel
+   at the left edge goes in with **Install from Disk**. They stay when the app stops and background
+   renders have them. Linux x64 versions only. Never ask for a token: the user pastes it in Blender.
+9. **When the user is done**, offer to stop the app (`stop_app`): it costs money while it runs.
+   Their files stay on its volume and the next start opens the scene they left.
+
+The user guide has the same steps: **Marketplace > Blender**.
+
+---
+
+## 6. Report metered usage from a running offering
 
 A deployed offering that is billed per use emits **one usage event** at the
 moment of use. The event is idempotent per `idempotencyKey`, so a retry never
@@ -275,7 +344,7 @@ Responses and rules:
 
 ---
 
-## 6. Plugins: installable platform extensions
+## 7. Plugins: installable platform extensions
 
 A **plugin** is a platform extension you install into your account (not deployed
 as an app). Each plugin declares a config schema and feature toggles; once
@@ -331,7 +400,7 @@ is a **409** (`invalid-state`): turn off paid access on each app first.
 
 ---
 
-## 7. An offering's deploy wizard (`deploy.json`)
+## 8. An offering's deploy wizard (`deploy.json`)
 
 A marketplace offering ships a `deploy.json` beside its code: the deploy **wizard**
 the marketplace shows (its steps, who can reach the app, resource choices, the

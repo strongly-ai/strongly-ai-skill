@@ -9,7 +9,8 @@ description: >-
   registry, and the AI Gateway. Use this whenever the user mentions Strongly,
   strongly.ai, STAN, a Strongly project/workspace/app/agent/workflow/addon/
   datasource/model, STRONGLY_SERVICES, the Strongly proxy, the strongly CLI, or
-  an X-API-Key / X-Strongly-* header, and whenever you write or edit a
+  an X-API-Key / X-Strongly-* header, wants to run Blender from
+  Claude, and whenever you write or edit a
   strongly.manifest.yaml or build an app meant to run on Strongly, even before
   it is deployed.
 ---
@@ -350,7 +351,7 @@ Read the matching reference before doing detailed work in that area:
 | **Projects** (project + filesystem + Kanban board) | `references/projects.md` | `/projects`, `/projects/:id/board` |
 | **Governance** (policies, gates, agent action rules, evidence, guardrails) | `references/governance.md` | `/governance`, `/ai-gateway/guardrails` |
 | **FinOps** (costs, budgets, resource groups) | `references/finops.md` | `/finops` |
-| **Marketplace** (browse & deploy offerings, metered usage) | `references/marketplace.md` | `/marketplace/items`, `/marketplace/usage-events` |
+| **Marketplace** (browse & deploy offerings, metered usage); **Blender on Strongly**: install, start, connect, add-ons (§5) | `references/marketplace.md` | `/marketplace/items`, `/marketplace/usage-events` |
 | **Library primitives** (memory, rules, prompts, tasks, skills, preferences, pools) | `references/library.md` | `/primitives/memories`, `/primitives/rules`, `/library/prompts`, `/primitives/tasks`, `/library/skills`, `/primitives/preferences`, `/library/pools` |
 | **Imprints** (installable skill + memory bundles) | `references/imprints.md` | `/library/imprints` |
 | **A/B testing** (compare registry models on live traffic + experiments) | `references/ab-testing.md` | `/mlops/ab-tests` |

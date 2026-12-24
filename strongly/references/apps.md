@@ -256,20 +256,23 @@ An app builds from one of three **sources**, then deploys the built image:
 
 ### From a workspace's volume (recommended when you built it in a workspace)
 
-A workspace mounts its project volume's code at `/volumes/local/<project name>/code`
-(the code you write; a shared volume under `/volumes/shared/` holds data only,
-with no code to build). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
+A workspace mounts its project volume's code at `/volumes/local/<volume name>/code`
+(the code you write; under `/volumes/shared/` code is read-only, and a volume created
+as shared has none). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
 
 ```bash
 # 1) Save the code to the volume: the workspace's Sync (commits and pushes the
 #    project volume's code; also the Sync button on the workspace page) ...
+#    The build reads the volume's own branch: check it out before the sync, or merge
+#    into it (the sync's code.branch says which branch it saved).
 #    Inside the workspace its own id is $STRONGLY_WORKSPACE_ID (the hostname is a
 #    lowercased deployment name, not the id); from outside, find it by name with
 #    GET /workspaces?q=<name>.
 WORKSPACE_ID="${STRONGLY_WORKSPACE_ID}"
 SYNC_ID=$(curl -s -X POST "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/sync" | jq -r '.data._id')
 #    The sync runs in the background: wait until it is no longer running (a build
-#    started before it completes builds the old code).
+#    started before it completes builds the old code). Then read its result: code.error
+#    or code.notSaved is code the build does not have (compute.md section 5).
 until [ "$(curl -s "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/syncs/$SYNC_ID" | jq -r '.data.status')" != running ]; do sleep 2; done
 #    ... or from a terminal in the workspace:
 #    cd /volumes/local/my-project/code && git add -A && git commit -m "v2" && git push
@@ -281,7 +284,7 @@ until [ "$(curl -s "${auth[@]}" "$BASE/workspaces/$WORKSPACE_ID/syncs/$SYNC_ID" 
 #    (GET $BASE/apps/minimum-size: platform, or withVolumes when it mounts volumes).
 #    To give the app data, pick SHARED volumes in "volumes" (each at
 #    /volumes/shared/<name>/data): a project volume is refused (400 naming it as a
-#    project volume; project volumes are used only inside their project). Also set a
+#    project volume) until it is changed to shared (compute.md section 5). Also set a
 #    "disk": a volume is kept on the app's disk, and one without a disk is refused.
 #    Size it with cpu/memory/disk as below: an environmentId whose environment has
 #    no disk (the standard Small, Medium and Large have none) is refused volumes.
@@ -291,7 +294,7 @@ APP_ID=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$BASE
   \"name\": \"my-app\", \"cpu\": \"0.5\", \"memory\": \"1GB\", \"disk\": \"5GB\",
   \"bundleSourceType\": \"volume\",
   \"bundleSource\": {\"volumeId\": \"$VOLUME_ID\", \"folderPath\": \"apps/my-app\"},
-  \"volumes\": [\"$VOLUME_ID\"]
+  \"volumes\": [\"<shared volume id>\"]
 }" | jq -r '.data._id')
 ```
 
@@ -681,7 +684,8 @@ Chat with the user's agent from the phone as a stream, never a plain request:
 the app relays the platform's run SSE (`POST /agents/:agentId/threads/:id/runs`
 with `Accept: text/event-stream`) unchanged and the phone reads it with
 `AppProxySession.events(path, body:)`. A user's on-demand clone does NOT wake
-when they sign in or open the app; their first message after a sleep wakes it:
+by itself when they sign in or open the app. To have it ready, the app calls
+`POST /agents/:id/wake` for the user; otherwise their first message after a sleep wakes it:
 `thread.run.waiting_for_pod` arrives at once (show "starting up"), then
 `pod_ready`, `message.delta`, `completed`. No request timeout applies: a slow
 cold start (minutes after a release or on a new node) still answers, and the run
@@ -875,7 +879,8 @@ as the signed-in user, through the app:
   moves); its open recurring tasks are re-timed to the new zone. `POST /agents` with Agent Builder input
   makes an agent of the app's own design for the user instead.
 - `GET /agents` lists only that user's agents of this app; another user's agent
-  answers 404. Then `POST /agents/:id/start`, `POST /agents/:id/threads`,
+  answers 404. Then `POST /agents/:id/start`, `POST /agents/:id/wake` (have a
+  sleeping one ready), `POST /agents/:id/threads`,
   `POST /agents/:agentId/threads/:id/runs` (SSE), `DELETE /agents/:id`.
 - `POST /library/knowledge-bases` + `.../:id/documents` make and fill the user's
   own knowledge base, private to their clone.
@@ -905,12 +910,12 @@ User guide: Agent Clones (agents/agent-clones).
 **Volumes are not services:** an app reads a volume's files directly. Pass
 `volumes: ["<volume id>", ...]` on create (`POST /apps`) or update (`PATCH /apps/:id`:
 a running app rolls out with them at once); each must be one the app's owner may
-use (their own, or shared with them). The owner's own project volume that is not
-shared mounts at `/volumes/local/<name>`; every shared volume, the owner's own
-included, mounts at `/volumes/shared/<name>`. `code/` is read-only (absent for a
-volume created as shared, which holds data only; a project's volume that is shared
-or kept from a deleted project keeps its code), `data/` at its latest
-data, read and write, every written file saved to the volume as a new version as
+use (their own, or shared with them) and shared: a project's volume only once it is
+changed to shared (`references/compute.md` section 5), and never two of one name. Each
+mounts at `/volumes/shared/<name>`. `code/` is read-only (absent for a
+volume created as shared, which holds data only), `data/` at its latest
+data, read and write (read-only where the owner may only read the volume: a write
+fails with `Read-only file system`), every written file saved to the volume as a new version as
 the app goes (no Sync). The app needs a disk size (its volumes are kept on it).
 This is how sample data in a volume's `data/` reaches a deployed app.
 
@@ -939,11 +944,11 @@ const akid   = s3?.auth?.credentials?.access_key_id;
 // AI MODEL via the AI GATEWAY. Not a top-level array: one gateway holding the
 // models you connected. Call the gateway (OpenAI-compatible) at its base_url.
 const gw    = s.aigateway;
-const model = gw?.available_models?.[0];            // { vendor_model_id, provider, modelType, display_name, purposes, ... }
+const model = gw?.available_models?.[0];            // { _id, vendor_model_id, provider, modelType, display_name, purposes, ... }
 // purposes: what the user picked the model for when deploying a marketplace offering
 // that declares deploy.json ai_models (e.g. ["tts"]); [] for a model picked without one.
 const ttsModels = (gw?.available_models ?? []).filter((m) => m.purposes.includes('tts'));
-// POST `${gw.base_url}/...` with model.vendor_model_id; see references/ai-gateway.md.
+// POST `${gw.base_url}/...` with model: model._id (a vendor name can belong to several models); see references/ai-gateway.md.
 
 // WORKFLOWS you connected:
 const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endpoints.proxy_url (no auth header of your own)

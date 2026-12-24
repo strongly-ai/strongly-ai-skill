@@ -56,8 +56,8 @@ Point AutoML at a CSV and a target column; it trains and ranks models with
 AutoGluon, then you deploy the winner. The dataset can be a **shared volume**
 file, an uploaded file, an `s3://` path, or a CSV imported from an
 object-storage data source. Dataset and output volumes must be SHARED volumes:
-a project volume is refused (400 naming it as a project volume); project
-volumes are used only inside their project.
+a project volume is refused (400 naming it as a project volume) until it is
+changed to shared (`references/compute.md` section 5).
 
 | Method + path | Does | Key params |
 |---|---|---|
@@ -338,7 +338,7 @@ gateway model id (list them via `references/ai-gateway.md`). All accept
 
 | Method + path | Does | Key params |
 |---|---|---|
-| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages`, `stream?`, `temperature?`, `max_tokens?` |
+| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages`, `stream?`, `temperature?`, `max_tokens?`, `response_format?`, `reasoning_effort?` |
 | `POST /ai-gateway/completions` | Text completion | `model`, `prompt`, `stream?`, `temperature?`, `max_tokens?` |
 | `POST /ai-gateway/embeddings` | Embeddings | `model`, `input` |
 | `POST /ai-gateway/rerank` | Rerank documents by relevance | `model`, `query`, `documents` |

@@ -413,6 +413,9 @@ for event in client.agents.chat("wf_abc123", "thread_123", "Find last week's mee
         print("\n--- done ---")
 ```
 
+`client.agents.wake(id)` has an on-demand agent that is asleep ready before its user writes
+(it returns at once with its `state`).
+
 An agent asks before an action only when a governance policy's action rules say so
 (`client.governance.create_policy(..., action_rules=[...])`; a ready policy from
 `client.governance.policy_templates()`, such as "Confirm deletes and sends in chat"). With
@@ -441,6 +444,12 @@ Agent Inbox messages (updates or questions); off by default.
 `client.agents.update_config(agent_id, agent_messages_start_runs=True)` makes a direct message
 from another agent also start a run on it (off by default); `client.agent_messages.send(...)`
 then answers its `run` (`thread_id`, `run_id`, `queued`, `error`).
+`client.agents.update_config(agent_id, task_retries=2)` tries a failed fire of the agent's tasks
+again up to twice (0 by default); `client.tasks.create(..., retries=2)` sets it for one task
+(`update(task_id, clear_retries=True)` follows the agent again); `client.tasks.fires(task_id)`
+lists each fire's `tries`.
+`client.agents.update_config(agent_id, parallel_helpers=True)` lets the agent have helpers look up
+the parts of a hard question at the same time (off by default; applied by `redeploy`).
 `client.agents.chat(..., idempotency_key="msg-42")` makes a resent message start no second run:
 its stream then yields only `thread.run.existing` (`run_id`, `thread_id`, `status`).
 

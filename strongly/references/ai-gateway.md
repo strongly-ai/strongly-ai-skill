@@ -279,7 +279,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 
 | Method / path | Does | Notes |
 |---|---|---|
-| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages` (a user `content` may be parts: `text`, `image_url`, `file` for a PDF), `stream`, `temperature`, `max_tokens` |
+| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages` (a user `content` may be parts: `text`, `image_url`, `file` for a PDF), `stream`, `temperature`, `max_tokens`, `response_format` (`{type: json_object}`, or `{type: json_schema, json_schema: {name, schema, strict}}`), `reasoning_effort` (`low`, `medium`, `high`) |
 | `POST /ai-gateway/completions` | Text completion | `model`, `prompt`, `stream`, ... |
 | `POST /ai-gateway/embeddings` | Embeddings | `model`, `input` |
 | `POST /ai-gateway/audio/speech` | Text to speech (returns binary audio) | `model`, `input`, `voice` |

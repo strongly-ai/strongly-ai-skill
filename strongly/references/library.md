@@ -215,7 +215,7 @@ notifications.
 |---|---|---|
 | `GET /primitives/tasks` | List, latest changed first; each names its agent (`agentId`, `agentName`) | `kind, status, tags, linkedIds, includeCompleted, q, dueOnly, triggerType, sort (-updatedAt default, dueAt soonest due first with undated last, -dueAt, createdAt, -createdAt, updatedAt), limit, cursor` |
 | `GET /primitives/tasks/stats` | The list's counts: `{ total, byStatus, byTriggerType, fires, failing }` (rows `{ <field>, total }`, most first; failing = latest failed fire unfixed) | the list's filters |
-| `POST /primitives/tasks` | Create | body: `description*, linkedIds* (one agent of yours with its tasks tools enabled, else 409 invalid-state, + any pools), recurrence, dueLocal or dueAt (never both), triggerType, notes, tags, subjectRef, subjectId, assignedToAgent, createdByAgent, encrypted`; `encrypted: true` makes it readable only by you and your agents, unshareable, fixed once created. `subjectId` is an app's own id for whom the task is about: `DELETE /apps/:appId/agent-subjects/:id` deletes every task tagged with it on the app's agents (with its fires), as it does the tagged threads and messages; an agent's `task_create` in a chat run the app tagged carries it |
+| `POST /primitives/tasks` | Create | body: `description*, linkedIds* (one agent of yours with its tasks tools enabled, else 409 invalid-state, + any pools), recurrence, dueLocal or dueAt (never both), triggerType, retries (0 to 10), notes, tags, subjectRef, subjectId, assignedToAgent, createdByAgent, encrypted`; `encrypted: true` makes it readable only by you and your agents, unshareable, fixed once created. `subjectId` is an app's own id for whom the task is about: `DELETE /apps/:appId/agent-subjects/:id` deletes every task tagged with it on the app's agents (with its fires), as it does the tagged threads and messages; an agent's `task_create` in a chat run the app tagged carries it |
 | `GET /primitives/tasks/:id` · `PATCH /primitives/tasks/:id` · `DELETE /primitives/tasks/:id` | Fetch (with its status and scheduling fields) / update (a recurrence change recomputes `nextDueAt`) / delete | PATCH body: any create field, `dueLocal` or `dueAt` (never both) |
 | `POST /primitives/tasks/:id/complete` | Mark done; recurring advances to the next occurrence. A fire has one completion: an already-complete fire answers `alreadyComplete: true` and records nothing | body: `notes, executionId, runId` |
 | `GET /primitives/tasks/:id/fires` | The task's fires, newest first: one record per fire, every fire kept (`fireCount` counts them); `workflowId` is the workflow of `executionId` | `q, sort` (one of `occurredAt`, `firedAt`, `completedAt`, `status`), `limit, cursor` |
@@ -233,6 +233,17 @@ becomes `failed`). `fireRepair` is STAN's repair of the latest failed fire:
 it and the owner got a bell notification), with `reason` and STAN's `summary`. `triggerType`: `heartbeat`
 (the agent completes it when it next wakes) or `scheduled` (platform cron fires it
 at an exact time).
+
+**Retries.** `retries` on a task (0 to 10), else its agent's `taskRetries`
+(`PATCH /agents/:id/config`, 0 by default), is how many times a fire whose run
+ended without the task done is tried again before it is failed. All tries are of
+one fire record (`tries`, `maxAttempts`), counted once; while tries remain its
+`status` is `fired` and the task has `fireRetry`, and only the last failure is
+notified and repaired. `PATCH` with `"retries": null` follows the agent again. A run
+someone stopped, out of credits or budget, or waiting on a person (an approval, a
+connection to sign in to) is not tried again. The next try is told what the earlier
+ones changed, and the same send or purchase (same tool, same arguments) is not made
+again.
 
 **Time zone.** A task runs in its agent's time zone (the agent's `timezone`);
 times are stored in UTC. `recurrence`: `{kind, timeOfDay?, dayOfWeek?,
