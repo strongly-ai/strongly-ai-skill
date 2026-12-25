@@ -139,7 +139,12 @@ IANA time zone (`"America/Chicago"`), the same `timezone` `POST /agents` takes. 
 agent runs in UTC, so pass the user's zone when you know it. The agent's prompt clock, local
 due times, recurring tasks and heartbeat run in it; change it later with `PATCH /agents/{id}`
 `{ "timezone": ... }`. A value that is not a zone is a 400 naming `timezone`
-(`errors[0].field`) before anything is created. Missing `appName`/`config` is a 400, missing `marketplaceItemId` a 400, and
+(`errors[0].field`) before anything is created. An offering that **is** an agent (such an
+offering whose deploy config has no `healthCheck`: Iris, Expense Review, Policy Management)
+also takes an optional `config.agentName`, the agent's name; left out, it is the offering's
+own, and a name one of the user's agents or workflows already has is a 409 before anything
+is created, so give a name to install the same agent twice. It is created stopped: start it
+with `POST /agents/{id}/start` (`result.agentId` of the finished deployment). Missing `appName`/`config` is a 400, missing `marketplaceItemId` a 400, and
 `termsAccepted` not true a 422. A size that cannot run, or a `gpuType`, volume size or settings value the
 offering does not offer, is a 400 naming it, answered before the 202: nothing is created (no deployment record, no workload).
 
