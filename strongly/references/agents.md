@@ -522,9 +522,13 @@ object is not executed: the model gets an error naming the tool and its
 parameters and calls it again. A reply cut off at the agent's `maxTokens` is
 continued (up to three times in a row, then the context is compacted once and the
 reply tried again); one that still cannot finish ends the run with an error, never
-a partial answer. A tool result too large for the context reaches the model as a
-summary plus a `result_handle`, and the model reads any page of the full result
-with its `tool_result_read` tool. History that no longer fits the context budget follows
+a partial answer. Rows, lists and files a tool returns go to the run's storage while
+they arrive, whatever their size, so they never need a bigger agent: the model gets the
+exact count or size, the first rows and a `result_handle`, reads any page with its
+`tool_result_read` tool, and its own code can open the whole file. A long text too large
+for the context comes as a summary plus a `result_handle`. A source that fails part way
+fails the call, never a partial result. For a total or a count, have the agent ask the
+database for it instead of reading the rows. History that no longer fits the context budget follows
 `contextPolicy.kind`: `window` DROPS the oldest whole turns (no summary; down to the
 last `keepRecent` turns, a turn being a user message and every reply to it, further
 while they alone are over the budget; the latest turn is
