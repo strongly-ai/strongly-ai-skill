@@ -230,7 +230,11 @@ later with `PATCH /ai-gateway/models/:id` `schedulingMode`):
 
 For an on-demand model that has scaled to zero, either let the first inference
 call wake it (that call pays the cold start) or `POST /ai-gateway/models/:id/start` and
-poll `/status` until `active` first. Third-party models have no pod: `deploy`/
+poll `/status` until `running` first. The status says when it will not come up: `waiting`
+(`detail` names the machine) while the cloud has none of its machine type free, and
+`wakeFailure` once the start was given up after 20 minutes (the model is `idle` again and
+nothing is starting). Tell the user, wait, or use another model; do not poll on in silence.
+A call waiting on that start fails with `503` `model_capacity_unavailable` and the reason. Third-party models have no pod: `deploy`/
 `start` just activate them and `status` comes from the database.
 
 | Method / path | Does | Scope |
