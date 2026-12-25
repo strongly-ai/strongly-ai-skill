@@ -1106,7 +1106,7 @@ health_check:
 | `runtime` | `command`, `working_dir`, `health_check_path`, `startup_timeout`. |
 | `health_check` | `path`, `initial_delay`, `period`, `timeout`, `failure_threshold`: the readiness probe (serve it, §1). |
 | `resources` | `cpu_request`, `memory_request`, `cpu_limit`, `memory_limit`, `gpu`. |
-| `proxy` | `websocket`, `timeout`. |
+| `proxy` | `websocket`. |
 
 What the app is connected to (addons, data sources, AI models, workflows) is set
 on the app (§2, §4), not in this file; the running app reads the connections from
