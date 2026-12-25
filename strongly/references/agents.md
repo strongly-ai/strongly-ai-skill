@@ -324,7 +324,16 @@ the task sets its own `retries`; no redeploy; see library.md), `parallelHelpers`
 `false` by default; Capabilities > "Helpers": the agent splits a hard question into parts,
 helpers look them up at the same time and only read, and the agent writes one answer; their
 tokens count on the same run, and an agent already runs independent lookups at the same time
-without helpers, so compare time and tokens before keeping it on; needs a redeploy), `contextPolicy`,
+without helpers, so compare time and tokens before keeping it on; needs a redeploy),
+`teamAgentIds` (a list of ids of its owner's other agents, `[]` by default; Capabilities > "Team":
+the agent asks them to do parts of its work, several at the same time, and gets each result back in
+its own run; each one works with its own tools, memory, rules and permissions, in a conversation of
+its own; `GET /agents/:id/team` names them; not for an encrypted agent, an app's agent or a clone;
+needs a redeploy), `dreaming` (boolean, `false` by default; Capabilities > "Dreaming": once a day the
+agent reads what its owner said to it and suggests changes to its own memories and skills; each
+suggestion waits in the owner's Agent Inbox and changes nothing until they accept it;
+`GET /primitives/dream-proposals` lists them, `POST /primitives/dream-proposals/:id/revert` takes an
+accepted one back; no redeploy), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
@@ -662,6 +671,11 @@ is under way waits for it, in the order sent: its stream first gets
 (`:` comments), and the run starts once the one before it has ended, with that
 run's question and answer in the thread. A waiting message whose caller
 disconnects never runs. Runs of different threads never wait for each other.
+
+**Clear what you show on `thread.message.retracted`.** It takes back the text streamed so
+far: a step's words (`reason` `tool_step`), a model call sent again
+(`model_stream_dropped`), or a run that goes on in another pod after its own was lost
+(`run_resumed`: the stream stays open and no tool call is sent twice).
 
 **A message sent with an `Idempotency-Key` is one run.** Sent again with the same key
 while the first request is still answered, it is refused 409 `idempotency-key-in-use`;

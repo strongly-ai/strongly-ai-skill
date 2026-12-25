@@ -453,16 +453,18 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 
 Every STAN setting is on one page, Profile > Preferences: model, personality, how STAN talks
 to the user (business, technical, or decided by STAN), STAN on every page, proactive
-suggestions, learning, approvals, the heartbeat (on/off, interval, repair failed tasks), and
+suggestions, learning, dreaming, approvals, the heartbeat (on/off, interval, repair failed tasks), and
 the lists STAN keeps for the user (watches, scheduled tasks, memories, skills).
 `GET /stan/settings` answers `personality`, `userType`, `approvals`, `model` (`{ id, name }`
-or null), `learning`, `everyPage` and `proactiveSuggestions`; `PATCH /stan/settings` takes
+or null), `learning`, `dreaming`, `everyPage` and `proactiveSuggestions`; `PATCH /stan/settings` takes
 any of `personality`, `userType`, `approvals`, `modelId` (a model or routing group `/model`
 offers; the current session switches and new ones start on it; `null` clears it, and STAN asks
-for a model before it runs), `learning`, `everyPage` and
+for a model before it runs), `learning`, `dreaming`, `everyPage` and
 `proactiveSuggestions`. `learning` (memories from the user's messages and the embedding of
-each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
-heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
+each turn's tool use, part of the user's turn) is on until turned off; suggestions, dreaming and
+the heartbeat are off until turned on. `dreaming`: once a day STAN reads what the user said to it and
+suggests changes to its memories and the user's skills; each suggestion waits in their Agent Inbox
+and changes nothing until they accept it (agents.md, `dreaming`). The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
 
 `mcpCopilot` is STAN alongside the user's MCP clients, one setting for all of them: `off`,
 `suggest` or `alongside`, `null` on `GET` until the user answers (`PATCH` takes only the three

@@ -450,6 +450,13 @@ again up to twice (0 by default); `client.tasks.create(..., retries=2)` sets it 
 lists each fire's `tries`.
 `client.agents.update_config(agent_id, parallel_helpers=True)` lets the agent have helpers look up
 the parts of a hard question at the same time (off by default; applied by `redeploy`).
+`client.agents.update_config(agent_id, team_agent_ids=["wf_b", "wf_c"])` lets the agent ask those
+agents of the same owner to do parts of its work, several at the same time (none by default; applied
+by `redeploy`); `client.agents.list_team(agent_id)` names them.
+`client.agents.update_config(agent_id, dreaming=True)`, and for STAN
+`client.stan_settings.update_preferences(dreaming=True)`, suggest changes to memories and skills once
+a day (off by default). Each waits in the user's Agent Inbox; `client.dream_proposals.list()` reads
+them and `client.dream_proposals.revert(proposal_id)` takes an accepted one back.
 `client.agents.chat(..., idempotency_key="msg-42")` makes a resent message start no second run:
 its stream then yields only `thread.run.existing` (`run_id`, `thread_id`, `status`).
 
