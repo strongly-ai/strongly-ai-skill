@@ -99,8 +99,8 @@ curl -s "${auth[@]}" "$BASE/governance/audit?action=gate_approved" | jq '.data' 
 | `PATCH /governance/policies/:id` | `governance:write` | Update a policy |
 | `DELETE /governance/policies/:id` | `governance:write` | Delete a policy |
 | `GET /governance/resource-types` | `governance:read` | Resource types a policy can target |
-| `GET /governance/agent-action-options` | `governance:read` | What an agent action rule can say: one object `{ effects, runKinds, outcomes, conditions, approvers, newRule }` (STAN tool `get_governance_agent_action_options`) |
-| `GET /governance/policy-templates` | `governance:read` | Policy templates offered, e.g. "Confirm deletes and sends in chat" (a plain list in `data`, no paging; STAN tool `list_governance_policy_templates`) |
+| `GET /governance/agent-action-options` | `governance:read` | What an agent action rule can say: one object `{ effects, matches, runKinds, outcomes, conditions, approvers, newRule, agentTools }`. `matches` lists `tools` and `toolOperations`; `agentTools { governed, tools: [{ name, title, effects, operations: [{ name, effects }], agents }] }` is the tools of the agents the policy governs (`governed` true), or of the agents the caller may use when it governs none yet, as each agent reported them at its last start. Optional query `policyId` (leave out for a new policy). STAN tool `get_governance_agent_action_options`; Python `client.governance.agent_action_options(policy_id=...)` (returns `matches`, `agent_tools`); JS `getGovernanceAgentActionOptions({ policyId })` |
+| `GET /governance/policy-templates` | `governance:read` | Policy templates offered, never attached: `approve-every-call`, `approve-every-change`, `approve-undeclared-tools`, `review-sends-outside-the-organization`, `approve-spends-above-an-amount`, `approve-actions-after-outside-content`, `confirm-deletes-and-sends-in-chat` (a plain list in `data` of `{ id, name, description, policy }`, no paging; STAN tool `list_governance_policy_templates`) |
 | `GET /governance/metrics` | `governance:read` | Aggregate governance metrics |
 | `GET /governance/audit` | `governance:read` (admin) | Governance audit log (admin only; filters `entityType`, `action`, `userId`, `startDate`, `endDate`) |
 
@@ -115,8 +115,9 @@ the check cannot be reached; there are no built-in rules. Only published policie
 | Field | Values |
 |---|---|
 | `id`, `name` | the rule's id (unique in the policy) and the name every ask and refusal shows |
-| `match.effects` | any of `delete`, `destructive` (deletes, overwrites or ends), `send`, `spend`, `write` (anything not read-only), `read`, `undeclared` (the tool declares none of these), `any` (every call), as the tool declares them |
-| `match.tools` | tool names; a rule matches at least one effect or tool |
+| `match.effects` | any of `delete`, `destructive` (deletes, overwrites or ends), `send`, `spend`, `write` (every tool not declared read-only), `read` (the tool declares it only reads), `undeclared` (the tool, or a node of the workflow it runs, does not declare what it does), `any` (every call); always as the tool declares them, never guessed from a name |
+| `match.tools` | tool names: every call of these tools |
+| `match.toolOperations` | `[{ tool, operations: [names] }]`: only some operations of a tool, such as Slack's `delete_message`. A call whose operation the tool does not declare matches too. A rule matches at least one effect, tool or operation |
 | `match.runKinds` | `chat` (web chat, iPhone app), `api` (REST / SDK), `visitor` (website visitors), `autonomous` (heartbeats, tasks, workflow triggers, other agents, inbound channels); none = all |
 | `match.recipientOutsideOrganization` | `true`: only a send to someone who is not a user of the agent's organization (or to undeclared recipients) |
 | `match.amountAbove` | `{ value, unit }`: only a spend above it (or of an undeclared amount, or another unit) |
@@ -128,13 +129,23 @@ the check cannot be reached; there are no built-in rules. Only published policie
 | `whenCheckUnavailable` | the governance check cannot be reached: same four outcomes |
 | `modelsMayApprove` | `true` / `false`: whether STAN, an agent or a connected AI app may answer the hold (new rules start `true`) |
 
+In the Policy Builder, the action rule card lets the user tick tools and operations from
+those the governed agents really have (from `agentTools`, with effect badges), plus a typed
+field for other tool names. With no rule there is no hold: there is never a default rule,
+gate or hold, and a template is only offered, never attached.
+
+A held call's kind is `delete`, `send`, `spend`, `write` or `read`; the pending
+confirmation carries `operation`. The Agent Inbox card, emails, the chat confirm box and
+the agent's "Governed by" panel name the operation and its real effect, e.g. "Delete
+message with Slack".
+
 Several matching rules each add a requirement of one hold; any `refuse` refuses, any
 decline declines. Holds, votes, refusals and outage outcomes are in the governance audit
 (`entityType` `agent-action`).
 
 ```bash
 # Start from the template ("Confirm deletes and sends in chat"), change it, publish it
-TEMPLATE=$(curl -s "${auth[@]}" "$BASE/governance/policy-templates" | jq '.data[0].policy')
+TEMPLATE=$(curl -s "${auth[@]}" "$BASE/governance/policy-templates" | jq '.data[] | select(.id=="confirm-deletes-and-sends-in-chat") | .policy')
 POLICY=$(echo "$TEMPLATE" | jq '. + {isActive:true,isDraft:false}' | curl -s -X POST "${auth[@]}" \
   -H 'Content-Type: application/json' -d @- "$BASE/governance/policies" | jq -r '.data._id')
 

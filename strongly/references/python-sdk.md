@@ -418,9 +418,18 @@ for event in client.agents.chat("wf_abc123", "thread_123", "Find last week's mee
 
 An agent asks before an action only when a governance policy's action rules say so
 (`client.governance.create_policy(..., action_rules=[...])`; a ready policy from
-`client.governance.policy_templates()`, such as "Confirm deletes and sends in chat"). With
+`client.governance.policy_templates()`, offered never attached: `approve-every-call`,
+`approve-every-change`, `approve-undeclared-tools`, `review-sends-outside-the-organization`,
+`approve-spends-above-an-amount`, `approve-actions-after-outside-content`, `confirm-deletes-and-sends-in-chat`). Rule effects are
+`delete`, `destructive`, `send`, `spend`, `write`, `read`, `undeclared`, `any`; a rule can
+also hold only some operations of a tool (`toolOperations`).
+`client.governance.agent_action_options(policy_id=...)` returns the choices, with `matches`
+and `agent_tools` (the tools and operations the governed agents reported, with effects).
+`client.agents.get_tool_report(agent_id)` returns an `AgentToolReport` whose `tools` (each a
+`ReportedTool`: `name`, `title`, `effects`, `operations`) say what each tool declares. With
 `interactive=True` a call a rule holds for the run's person waits in the stream
-(`thread.run.confirmation_required`, with `policy` and `requirements`); answer with
+(`thread.run.confirmation_required`, with `kind` (`delete`, `send`, `spend`, `write` or
+`read`), `operation`, `policy` and `requirements`); answer with
 `client.agents.approve_run(agent_id, run_id, tool_call_id, reason=None)`,
 `client.agents.reject_run(agent_id, run_id, tool_call_id, reason=None)` (the call is not run,
 the agent is told it was declined, and the conversation goes on) or
@@ -433,8 +442,8 @@ waiting on that call; `PermissionDeniedError` when you may decide none of its ru
 as a model and a rule does not allow models. An agent with no such rule never waits.
 
 STAN is not under governance: `client.stan_settings.update_approvals(ask_before={"effects":
-["delete"]}, autonomous_deletes="refuse", ...)` sets its own approval rules (no limits until
-set; read them on `client.stan_settings.personality().approvals`). A STAN run that holds a call
+["delete"]}, autonomous_deletes="refuse", ...)` sets its own approval rules (effects as
+above except `undeclared`, and `access`; no limits until set; read them on `client.stan_settings.personality().approvals`). A STAN run that holds a call
 reads `awaiting_approval` with `pending_approval`; answer with `client.stan.approve_run(run_id)`
 (the next run runs the stored call first) or `client.stan.reject_run(run_id)`.
 An admin reads STAN's own numbers per organization with `client.stan_settings.quality(from_=..., to=...)`

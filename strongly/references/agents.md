@@ -591,7 +591,10 @@ warnings; `503` when the AI gateway cannot lint. The running agent writes its **
 report** at start: `GET /agents/:id/tool-report` (`agents:read`; STAN
 `get_agent_tool_report`; SDK `agents.get_tool_report(agent_id)`) ->
 `{agentId, reportedAt, toolCount, errorCount, warningCount, findings:[{tool, rule,
-severity, path, message}]}`; the report is read-only to you. Preference keys: `builtInTools.preferences.keys: [{key, description,
+severity, path, message}], tools:[{name, title, effects, operations:[{name,
+effects}]}]}` (`tools`: what each tool declares it does, whole and per operation, the
+names a governance action rule matches; Python `AgentToolReport.tools`, each a
+`ReportedTool`); the report is read-only to you. Preference keys: `builtInTools.preferences.keys: [{key, description,
 values?}]` makes `set_preference` take only those keys and values (none declared: free
 text, a report warning).
 Inside a run the context is compacted again whenever it nears the budget, and once
@@ -625,9 +628,13 @@ sources reads them from these results or, after a lost stream, from the answer's
 no built-in confirm: an agent with no governance policy on its calls runs every tool at
 once (its library rules, such as `must-not`, still refuse what they match), including
 when the check cannot be reached. A policy's **action rules** (governance.md section
-1.1) decide, per call, from what the tool declares (`destructiveHint`, `sendsHint`,
-`spendsHint` annotations; `send_message` to another agent is a send; a workflow tool
-declares what its nodes declare): run it, refuse it (the agent is told the rule's
+1.1) decide, per call, from what the tool declares (`readOnlyHint`, `destructiveHint`,
+`sendsHint`, `spendsHint` annotations, per operation for a tool with several:
+`operations: { <value>: { readOnlyHint, destructiveHint, sendsHint, spendsHint,
+recipientsArg, amountArg, amountUnit } }`, picked by the call argument `operationArg` or
+the saved node setting `operationSetting`; a call whose operation the tool cannot tell is
+judged by the whole declaration; `send_message` to another agent is a send; a workflow
+tool declares what its nodes declare; effects are never guessed from a name): run it, refuse it (the agent is told the rule's
 name), or hold it for the run's person or the rule's reviewers. To get the old "confirm
 deletes and sends in chat", create a policy from the "Confirm deletes and sends in chat"
 template and add it to a solution with the agents.
@@ -635,9 +642,11 @@ template and add it to a solution with the agents.
 Pass `"interactive": true` only when your client shows its user Confirm / Cancel: a
 call a rule holds for the run's person then pauses with `data:
 {"event":"thread.run.confirmation_required","data":{"run_id","tool_call_id","tool",
-"arguments","kind","policy","requirements"}}` and the stream stays open (a `:`
-comment every 15 s). `kind` is the first of `delete`, `send`, `spend`, `write` the call
-declares; `policy` is `{ policyId, policyName, ruleId, ruleName }` (show the rule's
+"arguments","kind","operation","policy","requirements"}}` and the stream stays open (a `:`
+comment every 15 s). `kind` is the first of `delete`, `send`, `spend`, `write`, `read` the call
+declares; `operation` is the tool's operation the call runs (e.g. `delete_message`; name
+it with its real effect, as the Inbox card, emails, chat confirm box and "Governed by"
+panel do: "Delete message with Slack"); `policy` is `{ policyId, policyName, ruleId, ruleName }` (show the rule's
 name on the card); `requirements` lists every rule the call waits on (`approvers`
 `runPerson` or `reviewers`, `modelsMayApprove`). Answer with `POST
 /agents/:agentId/runs/:id/approve {"toolCallId","reason"?}` (STAN tool

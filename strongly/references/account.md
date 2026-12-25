@@ -501,11 +501,11 @@ fields sent change). STAN starts with no limits and no gates:
 
 | Field | Values | Starts |
 |---|---|---|
-| `askBefore` | `{ effects: [delete, destructive, send, spend, write], tools: [names] }`: calls STAN asks about in chat | none |
+| `askBefore` | `{ effects: [delete, destructive, send, spend, write, read, access, any], tools: [names] }`: calls STAN asks about in chat (`access` = changes who can do what; `any` = every call; `undeclared` is not accepted) | none |
 | `whenCannotAsk` | `refuse`, `proceed`, `wait` (the run pauses `awaiting_approval` and the inbox asks): an asking call on a run the user is not in (heartbeat, task) | `wait` |
 | `autonomousDeletes` | `refuse`, `ask`, `allow`: deletes in heartbeats and tasks | `allow` |
 | `subAgentDeletes` | `defer-to-parent`, `refuse`, `allow`: deletes by STAN's sub-agents | `allow` |
-| `whenRulesCheckFails` | `{ refuse: [effects] }`: when the user's library rules cannot be checked, these refuse and the rest run | none |
+| `whenRulesCheckFails` | `{ refuse: [effects] }` (same effects as `askBefore`): when the user's library rules cannot be checked, these refuse and the rest run | none |
 | `mayApproveHeldCalls` | `true` / `false`: STAN may answer agents' held calls and governance reviews (only where the rule or gate also allows models) | `true` |
 
 ```bash
