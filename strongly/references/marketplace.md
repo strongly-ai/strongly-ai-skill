@@ -134,7 +134,7 @@ allowed to start sessions of the deployed workflow; start from its deploy config
 holds none of the roles is refused a session start with a **403**, even when the
 workflow is shared with them. An offering that creates an **agent** (its deploy config's
 `installMode: "wizard"`, e.g. Iris, Atlas, Sage, Aria, or a `workflows[]` entry with
-`mode: "agent"`, e.g. CrusherClaw's brain) takes an optional `config.timezone`: the agent's
+`mode: "agent"`, e.g. Policy Management) takes an optional `config.timezone`: the agent's
 IANA time zone (`"America/Chicago"`), the same `timezone` `POST /agents` takes. Left out, the
 agent runs in UTC, so pass the user's zone when you know it. The agent's prompt clock, local
 due times, recurring tasks and heartbeat run in it; change it later with `PATCH /agents/{id}`
