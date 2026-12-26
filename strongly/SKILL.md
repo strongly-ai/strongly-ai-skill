@@ -244,28 +244,15 @@ resource: `GET …/:id/permissions`, `POST …/:id/permissions/members`
 
 **Who may do what** is one policy on every resource: its owner does everything; an
 `editor` changes its content (and starts, stops, deploys it) but never deletes,
-shares, publishes or hands it over; an admin governs what they reach (reads,
-starts, stops, deploys, reviews, changes sharing, reassigns the owner, deletes)
-but changes another person's content only when they own it or were added as an
-`editor`. A call outside the user's rights on a resource they can see answers
-`403` with the reason (say so and name who can do it: the owner, or an admin for
-governance); on one they cannot see, `404`. An admin who must change someone
-else's content is added as an `editor` first (`POST …/:id/permissions/members`),
-which shows on the resource's sharing.
+shares, publishes or hands it over. A call outside the user's rights on a resource
+they can see answers `403` with the reason (say so and name who can do it); on one
+they cannot see, `404`. What an admin may do: `references/rest-api.md`.
 
 **Idempotency.** A `POST` that creates something, starts work or has a one-off
 side effect takes an optional `Idempotency-Key: <uuid>` you generate before the
-first attempt; resend with the SAME key when the connection drops. Same key and
-body within 24 h (per caller and route): the first answer again, with
-`Idempotent-Replayed: true`, nothing done twice. Same key, other body: `422
-idempotency-key-reused` (never retry; new key). First request still running:
-`409 idempotency-key-in-use` with `Retry-After`: wait, resend with the same key.
-Only a 2xx binds the key (after an error the same key runs again, except that a
-workspace or workflow `execute` answers the execution or run the key already
-started); a `202` carries `Location`. Ignored on start/stop/restart of an existing workload, read-like POSTs
-(search, validate, predict) and AI Gateway inference, and never used on
-GET/PUT/PATCH/DELETE. The Python SDK sends a fresh key on every POST and reuses it
-on its retries.
+first attempt; resend with the SAME key when the connection drops and nothing
+happens twice (details: `references/rest-api.md`). The Python SDK does this by
+itself.
 
 **Discovery.** List endpoints (a `GET` on a collection, such as `GET /api/v1/apps`) accept `limit`,
 `cursor`, `sort` (`-createdAt,name`), and usually `q` (free-text search). Resource ids are opaque strings
@@ -358,6 +345,7 @@ Read the matching reference before doing detailed work in that area:
 | **Avatars** (talking avatars: 3D, portrait, real-time lip-sync) | `references/avatars.md` | `/avatars` |
 | **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user and their forwarding by email and push, the GitHub token STAN reads repositories with and your own workspaces get as GH_TOKEN) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/inbox-forwarding`, `/me/github-connection` |
 | **Operating what you built**: verify a deploy (build, rollout `reason`/`logTail`, health), fix a failed build from its logs, watch workflow runs (spans, dead letters, alert rules) and agents, rightsize from FinOps savings, test with saved test cases, push and open pull requests from a workspace | `references/operate.md` | `/apps/:id/build-status`, `/apps/:id/status`, `/workflows/-/executions`, `/finops/costs/savings`, `/workflows/:id/test-cases` |
+| The **REST API itself**: safe retries (`Idempotency-Key`), what owners, editors and admins may do | `references/rest-api.md` | every route |
 | Doing any of the above **in Python** (e.g. inside a workspace or a training script) | `references/python-sdk.md` | the `strongly` package (`pip install strongly-ai`) |
 
 Prefixes are a hint, not the contract: the reference for each area lists the exact
@@ -367,16 +355,7 @@ unsure which area a request falls in, list the relevant resource first
 
 ## After a platform update: `platformUpdatePending`
 
-The platform brings running resources up to a new platform version by itself
-(apps restart with no downtime, agents redeploy, deployed workflows redeploy
-their deployed version, models update in place). A resource it did not restart
-carries `platformUpdatePending: true` on its record until it is restarted:
-
-| Resource | Why it waits | Restart that applies it |
-|---|---|---|
-| Workspace (running) | A restart ends open notebooks and terminals | `POST /workspaces/:id/restart` |
-| Add-on (running) | Its probes or server settings changed; a restart restarts the database | `POST /addons/:id/restart` |
-| App, agent, deployed workflow | The platform's restart was refused for its user (access, budget, governance) | `POST /apps/:id/restart`, `POST /agents/:id/redeploy`, `POST /workflows/:workflowId/versions/:id/deploy` with its `deployedVersionId` |
-
-Tell the user which of their resources need a restart and what it interrupts;
-restart one only when they agree.
+A resource whose record carries `platformUpdatePending: true` runs an older
+platform version until it is restarted. Tell the user which of theirs do and what
+a restart interrupts; restart one only when they agree. Which restart applies it:
+`references/operate.md` §8.

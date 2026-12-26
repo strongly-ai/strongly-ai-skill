@@ -89,3 +89,19 @@ or echo the token. Without a token, push the branch and give the user GitHub's
 compare link (`https://github.com/<owner>/<repo>/compare/<branch>`); a token in
 Profile > Integrations enables pull requests. A workspace whose record says
 `githubTokenChanged: true` keeps its earlier token until restarted.
+
+## 8. After a platform update: `platformUpdatePending`
+
+The platform brings running resources up to a new platform version by itself
+(apps restart with no downtime, agents redeploy, deployed workflows redeploy
+their deployed version, models update in place). A resource it did not restart
+carries `platformUpdatePending: true` on its record until it is restarted:
+
+| Resource | Why it waits | Restart that applies it |
+|---|---|---|
+| Workspace (running) | A restart ends open notebooks and terminals | `POST /workspaces/:id/restart` |
+| Add-on (running) | Its probes or server settings changed; a restart restarts the database | `POST /addons/:id/restart` |
+| App, agent, deployed workflow | The platform's restart was refused for its user (access, budget, governance) | `POST /apps/:id/restart`, `POST /agents/:id/redeploy`, `POST /workflows/:workflowId/versions/:id/deploy` with its `deployedVersionId` |
+
+Tell the user which of their resources need a restart and what it interrupts;
+restart one only when they agree.
