@@ -232,7 +232,7 @@ Deploy body fields, from the route:
   memoryThreshold }`; always-on only.
 - **`useSpot`** / **`spotFallback`**: run on spot capacity; with `spotFallback` (default true)
   fall back to on-demand capacity when spot is unavailable.
-- **`instanceType`**: Karpenter instance type override.
+- **`instanceType`**: the machine type to run on, instead of the one the platform picks.
 - **`resources`**: `{ cpu, memory, gpu, gpu_type, replicas }`: the one size the model runs at
   (it requests exactly what it is limited to).
 

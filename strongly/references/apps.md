@@ -447,7 +447,7 @@ Lifecycle: `GET /apps` · `GET /apps/stats` · `GET/PATCH /apps/:id` · `PUT /ap
 To watch a log live, follow `GET /apps/:id/log-stream` (agents: `/agents/:id/log-stream`, runs:
 `/workflows/-/executions/:id/log-stream`): Server-Sent Events, each line once with an `id`; on a
 drop reconnect with `Last-Event-ID: <last id>` and nothing is missed or repeated. Events `log`,
-`pod`, `gap` (lines Kubernetes no longer kept); `end` with `reason` `finished` (stop),
+`pod`, `gap` (lines no longer kept); `end` with `reason` `finished` (stop),
 `access-ended` (stop), `credential-expired` (sign in again, reconnect) or `unavailable`
 (reconnect). `lines` (default 100; `0` only new), `since`, `container`. In Python:
 `for e in client.apps.follow_logs(app_id): print(e.message)` reconnects for you.
