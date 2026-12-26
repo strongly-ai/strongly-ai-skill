@@ -17,8 +17,7 @@ description: >-
 
 # Strongly.AI
 
-Strongly is a platform for deploying apps, data, models, agents, and workflows on
-managed compute. Everything a user can do in the UI is also reachable through
+Strongly is the production runtime for AI apps, agents, and workflows. Everything a user can do in the UI is also reachable through
 one REST API at `/api/v1`, and the same operations are tools on the Strongly MCP
 server. Your job is to help the user drive Strongly correctly, through the right
 one of those (see "How you reach Strongly" below).
