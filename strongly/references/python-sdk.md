@@ -12,7 +12,7 @@ you to the matching reference for detail.
 runs where Python runs: inside a Strongly **workspace** (Jupyter, Claude Code,
 Codex), a training or ETL **script**, a notebook, or a job. For anything else
 (shell, another language, a quick one-off call) use raw REST from `SKILL.md`. A
-JavaScript/TypeScript SDK also exists (`npm install @strongly-ai/sdk`); this
+JavaScript/TypeScript SDK also exists (`@strongly-js/sdk`); this
 reference covers Python only.
 
 > Only methods verified to exist in the shipped package appear below. When you
@@ -24,7 +24,7 @@ reference covers Python only.
 ## 1. Install and client init (the two-context model)
 
 ```bash
-pip install strongly-ai          # import name is `strongly`; Python 3.11+
+pip install strongly             # Python 3.11+
 ```
 
 The SDK is pre-installed in every Strongly workspace. Init follows the same
