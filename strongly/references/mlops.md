@@ -46,7 +46,8 @@ poll() { # $1 = status URL (already includes any ?modelId=…)
 Two lifecycle actions overlap other areas: promoting an AutoML model registers it
 in the **model registry** (see `references/model-registry.md`), and deploying a
 fine-tuned model stands up a self-hosted gateway endpoint (see
-`references/ai-gateway.md`). This file does not duplicate those.
+`references/ai-gateway.md`), or for a document classifier or entity extractor a
+registered model. This file does not duplicate those.
 
 ---
 
@@ -57,7 +58,10 @@ then you deploy the winner. The dataset can be a **shared volume**
 file, an uploaded file, an `s3://` path, or a CSV imported from an
 object-storage data source. AutoML trains on CSV files only. Dataset and output volumes must be SHARED volumes:
 a project volume is refused (400 naming it as a project volume) until it is
-changed to shared (`references/compute.md` section 5).
+changed to shared (`references/compute.md` section 5). To label whole documents by
+their text, use `tabular` with the text as the only feature column and the label as the target: no
+GPU needed. Fine-tune a [text model](#text-models-classify-documents-find-entities) instead when
+unsure answers must be marked for review, or to find entities.
 
 | Method + path | Does | Key params |
 |---|---|---|
@@ -105,8 +109,9 @@ to; a deployed model serves exactly the file versions its training saved), `feat
 `problemType` (`tabular`|`multimodal`|`timeseries`), `predictorType`
 (`auto`|`BinaryClassifier`|`MultiClassifier`|`Regressor`), `preset`
 (`medium_quality` default, `good_quality`, `high_quality`, `best_quality`,
-`optimize_for_deployment`; any other is refused 400. Best, high and good quality train and
-stack many models: give them a longer `timeLimit` and more memory), `timeLimit` (60 to 14400
+`extreme_quality`, `optimize_for_deployment`; any other is refused 400. Best, high and good quality
+train and stack many models: give them a longer `timeLimit` and more memory. Extreme trains tabular
+foundation models and is refused without a GPU), `timeLimit` (60 to 14400
 seconds, default 600), `splits` (`{validation, test}`, each 0 to 0.3: ask for a test share so the
 model has a score on rows it never saw), `groupColumn` (rows with the same value stay in one
 split: pass it when several rows belong to one case, patient or customer, or the score is too
@@ -206,8 +211,11 @@ that version's baseline. This has its own references:
 ## 4. Fine-tuning  (scope `fine-tuning:read` / `fine-tuning:write`)
 
 Adapt a **self-hosted HuggingFace** base model (LoRA by default). Third-party
-vendor models (gpt-4o, claude, gemini) are NOT fine-tunable here. Size the config
-with the read endpoints first, then submit and poll. Every training row must fit
+vendor models (gpt-4o, claude, gemini) are NOT fine-tunable here. A job's `task` is
+`text-generation` (default), `document-classification` or `entity-extraction`: for the
+last two see [Text models](#text-models-classify-documents-find-entities). A table of
+columns is AutoML's. Size the config
+with the read endpoints first, then submit and poll. Every text generation row must fit
 the job's max length (`dataset.cutoffLength`, default 2048 base-model tokens): a
 longer row is refused 400 at create naming each row, its length and the max, and
 nothing is made. Rows are never cut; shorten or split them, or raise the max.
@@ -215,13 +223,13 @@ nothing is made. Rows are never cut; shorten or split them, or raise the max.
 | Method + path | Does | Key params |
 |---|---|---|
 | `GET /ai-gateway/fine-tuning-jobs/stats` | Summary stats | none |
-| `GET /ai-gateway/fine-tuning/base-models` | The one fine-tuning catalog (sizing: `loraRequirements`, `serving`) | none |
+| `GET /ai-gateway/fine-tuning/base-models` | The one fine-tuning catalog (`tasks`; sizing: `loraRequirements`, `training`, `serving`) | `task?` |
 | `GET /ai-gateway/fine-tuning/hardware` | The GPU machines, live, each with the most a job may set (`cpuCount`, `memoryGb`); above it a job is refused 400 naming the largest | none |
 | `GET /ai-gateway/fine-tuning/model-requirements` | VRAM/hardware needs for a base model | `baseModel`, `method?` |
-| `POST /ai-gateway/fine-tuning/recommend` | Recommend a config | `baseModel`, `useCase?`, `datasetSize?` |
-| `POST /ai-gateway/fine-tuning-jobs/validate` | Pre-flight validation | `baseModel`, `method`, `hardware?`, `methodConfig?` |
+| `POST /ai-gateway/fine-tuning/recommend` | Recommend a config | `baseModel`, `task?`, `useCase?`, `datasetSize?` |
+| `POST /ai-gateway/fine-tuning-jobs/validate` | Pre-flight validation | `baseModel`, `method` (text generation), `task?`, `textTask?`, `hardware?`, `methodConfig?` |
 | `GET /ai-gateway/fine-tuning-jobs` | List jobs | `q`, `status`, `baseModel`, `limit`, `cursor`, `sort` |
-| `POST /ai-gateway/fine-tuning-jobs` | Create a job. `trainingDataset` is a file in a volume (`volumeId` + `volumeFilePath`), or an `hf://org/dataset` id or https URL with `volumeId` (required: the writable volume the dataset is saved to; a Hugging Face dataset lands under `datasets/huggingface/` there as the job starts). Rows are never cut: a row over `dataset.cutoffLength` (2048) stops the job as `validation_failed`, the rows named in its validation logs | `name`, `baseModel`, `trainingDataset`, `volumeId?`, `volumeFilePath?`, `datasetVersion?`, `outputVolumeId` or `outputVolumeName`, `environment.gpuType`, `dataset?`, `description?` |
+| `POST /ai-gateway/fine-tuning-jobs` | Create a job. `trainingDataset` is a file in a volume (`volumeId` + `volumeFilePath`), or an `hf://org/dataset` id or https URL with `volumeId` (required: the writable volume the dataset is saved to; a Hugging Face dataset lands under `datasets/huggingface/` there as the job starts). Rows are never cut: a row over `dataset.cutoffLength` (2048) stops the job as `validation_failed`, the rows named in its validation logs | `name`, `baseModel`, `trainingDataset`, `task?`, `textTask?`, `volumeId?`, `volumeFilePath?`, `datasetVersion?`, `outputVolumeId` or `outputVolumeName`, `environment.gpuType`, `dataset?`, `description?` |
 | `GET /ai-gateway/fine-tuning-jobs/:id` | Full job (live-synced) | path `id` |
 | `GET /ai-gateway/fine-tuning-jobs/:id/status` | Lifecycle view (live-synced) | path `id` |
 | `GET /ai-gateway/fine-tuning-jobs/:id/metrics` | Training metrics | path `id` |
@@ -229,7 +237,7 @@ nothing is made. Rows are never cut; shorten or split them, or raise the max.
 | `POST /ai-gateway/fine-tuning-jobs/:id/stop` | Stop a running job | path `id` |
 | `POST /ai-gateway/fine-tuning-jobs/:id/restart` | Restart a job | path `id` |
 | `DELETE /ai-gateway/fine-tuning-jobs/:id` | Delete a job | path `id` |
-| `POST /ai-gateway/fine-tuning-jobs/:id/deploy` | Deploy the trained model as a self-hosted endpoint; served at `maxTokens` context length, default the base model's context window (required when its HF config records none) | path `id` |
+| `POST /ai-gateway/fine-tuning-jobs/:id/deploy` | Deploy the trained model as a self-hosted endpoint; served at `maxTokens` context length, default the base model's context window (required when its HF config records none). A text model is published to the model registry instead and served on CPU | path `id`, `deploymentName`, `maxTokens?`; a text model's `resources?` (`cpu`, `memory`) |
 
 `baseModel` must be an id from `/base-models` (e.g. `Qwen/Qwen2.5-7B-Instruct`): any other is refused (400);
 `trainingDataset` is a prepared file (JSONL from a Data Forge export, a shared
@@ -253,13 +261,52 @@ curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs/validate" \
 
 JOB=$(curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs" -d '{
   "name":"support-tone","baseModel":"Qwen/Qwen2.5-7B-Instruct",
-  "trainingDataset":"volumes/train.jsonl"}' | jq -r '.data.job_id // .data._id')
+  "trainingDataset":"train.jsonl","volumeId":"VOL","volumeFilePath":"train.jsonl",
+  "outputVolumeId":"OUT","environment":{"gpuType":"nvidia-a10g"}}' | jq -r '.data._id')
 
 # Terminal states: completed | failed (active: queued, running).
 poll "$BASE/ai-gateway/fine-tuning-jobs/$JOB/status"
-curl -s "${auth[@]}" "$BASE/ai-gateway/fine-tuning-jobs/$JOB/logs?lines=200" | jq -r '.data'   # on failure
-curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs/$JOB/deploy"                    # on success
+curl -s "${auth[@]}" "$BASE/ai-gateway/fine-tuning-jobs/$JOB/logs" | jq -r '.data'   # on failure
+curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs/$JOB/deploy" -d '{"deploymentName":"support-tone"}'   # on success
 ```
+
+### Text models: classify documents, find entities
+
+`task: "document-classification"` gives each document one of your labels;
+`"entity-extraction"` finds what you labeled in it. Both train ModernBERT whole on
+one GPU (no `trainingMethod`, no `datasetFormat`) and serve on CPU. The dataset is a
+CSV, JSON, JSONL, Parquet or Arrow file with one row per document; `textTask` names its columns:
+
+| `textTask` | Holds |
+|---|---|
+| `textColumn` | Each document's text (required) |
+| `labelColumn` | Document classification: its label (required) |
+| `entitiesColumn` | Entity extraction: a list of `{start, end, label}`, in characters, end not included, never overlapping, on whole words (required; JSON text in a CSV) |
+| `groupColumn` | Rows with the same value stay in one split. Set it when documents come in cases or files: without it the test score is too good |
+| `window`, `overlap` | Tokens read at once (1024, up to 8192) and repeated in the next window (128): a long document is read whole |
+| `targetPrecision` | How often an answer that needs no review is to be right (0.95) |
+
+Defaults: 5 `epochs` (the best is kept), `batchSize` 8, `training.learningRate` 5e-5. A finished
+job's `trainingSummary.textTask` has each label's precision, recall and F1 on validation and test
+documents: report the weakest labels, not only the average.
+
+```bash
+JOB=$(curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs" -d '{
+  "name":"invoice-fields","task":"entity-extraction","baseModel":"answerdotai/ModernBERT-base",
+  "textTask":{"textColumn":"text","entitiesColumn":"entities","groupColumn":"case"},
+  "trainingDataset":"invoices.jsonl","volumeId":"VOL","volumeFilePath":"invoices.jsonl",
+  "outputVolumeId":"OUT","environment":{"gpuType":"nvidia-a10g"}}' | jq -r '.data._id')
+poll "$BASE/ai-gateway/fine-tuning-jobs/$JOB/status"
+MODEL=$(curl -s "${auth[@]}" -X POST "$BASE/ai-gateway/fine-tuning-jobs/$JOB/deploy" \
+  -d '{"deploymentName":"invoice-fields"}' | jq -r '.data._id')      # a REGISTERED model
+# Once GET /mlops/models/$MODEL/status is running (the input's name is the text column):
+curl -s "${auth[@]}" -X POST "$BASE/mlops/models/$MODEL/predict" -d '{"inputData":{"text":"Invoice 1042 ..."}}'
+```
+
+Answers hold one entry per document: `needsReview`, with `predictions` and `probabilities`
+(classification) or `entities`, a list of `{start, end, label, confidence}` (extraction). Entities
+never hold the words found: read them from your own copy of the text (`text[start:end]` in Python;
+the positions count Unicode characters, so in JavaScript slice `Array.from(text)`).
 
 Checklist: HuggingFace base model only; run `model-requirements` +
 `validate-config` before create (avoid a wasted GPU job); poll `/status`; read

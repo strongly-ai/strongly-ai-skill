@@ -303,11 +303,11 @@ job = client.automl.create_job(
 **Fine-tuning.** Fine-tune, monitor, deploy:
 
 ```python
-job = client.fine_tuning.create_job(name="support-classifier", base_model="meta-llama/Llama-3.2-1B-Instruct",
-                                     training_dataset="data/training.jsonl",
-                                     hyperparameters={"n_epochs": 3})
+job = client.fine_tuning.create_job(name="support-tone", base_model="meta-llama/Llama-3.2-1B-Instruct",
+                                     training_dataset="training.jsonl", volume_id=volume_id,
+                                     output_volume_id=output_volume_id, gpu_type="nvidia-a10g", epochs=3)
 job = client.fine_tuning.retrieve_job(job.id)   # poll job.status
-client.fine_tuning.deploy_model(job.id)
+client.fine_tuning.deploy_model(job.id, deployment_name="support-tone")
 ```
 
 Related: `client.drift_detection` (the platform side is `references/drift.md`
