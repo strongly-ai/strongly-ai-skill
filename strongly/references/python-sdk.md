@@ -12,7 +12,7 @@ you to the matching reference for detail.
 runs where Python runs: inside a Strongly **workspace** (Jupyter, Claude Code,
 Codex), a training or ETL **script**, a notebook, or a job. For anything else
 (shell, another language, a quick one-off call) use raw REST from `SKILL.md`. A
-JavaScript/TypeScript SDK also exists (`@strongly-js/sdk`); this
+JavaScript/TypeScript SDK also exists (`strongly-js`); this
 reference covers Python only.
 
 > Only methods verified to exist in the shipped package appear below. When you
