@@ -273,7 +273,10 @@ on its date); one-off tasks keep their moment in time.
 empty; use `dueLocal` (or `dueAt`) only for a single one-off time.** "Remind me
 every day at 9am" is `recurrence: {kind: "daily", timeOfDay: "09:00"}`; "remind
 me Tuesday at 3pm" is `dueLocal: "2026-12-15T15:00"`. A heartbeat task with
-neither a due time nor `recurrence` is intent-only: no heartbeat runs it on its own. `linkedIds` names
+neither a due time nor `recurrence` is intent-only: no heartbeat runs it on its own.
+A heartbeat task runs only on its agent's heartbeat: `heartbeatOff: true` on a task
+means that is off and nothing runs it. Leave `triggerType` out and a task with a
+time is `scheduled` on such an agent. `linkedIds` names
 the one agent that works a task (a `PATCH` of it must keep exactly one of the
 owner's agents); `assignedToAgent` is only a label the Task Due trigger of the
 task's agent filters on. A task never fires a plain workflow. `PATCH` with `dueAt`, `assignedToAgent` or `subjectRef` set
