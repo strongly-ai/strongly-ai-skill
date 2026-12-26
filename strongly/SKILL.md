@@ -61,33 +61,35 @@ client's list of MCP servers.
 
 ### 1. The Strongly MCP server is connected: use its tools
 
-You have tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
-`call_read_tool`, `call_tool`, `ask_stan` and `search_docs` from a server named
-`strongly` (or `strongly-<host>` for a second install).
+You have tools such as `list_projects`, `list_apps`, `get_app_status` and
+`search_docs` from a server named `strongly` (or `strongly-<host>` for a second
+install).
 
 - **Use the tools, not the REST API.** The user signed in to their Strongly
   install when they connected the server (OAuth), and every tool runs as them,
   with their permissions. Never ask for an API key or a host, and never fall
   back to `curl` with a key.
-- **The listed tools are the common ones.** For anything else, call
-  `search_tools` with what you want to do ("start a workspace", "roll back an
-  app", "read a workflow run's logs"). Each result names its `callWith`: read
-  the tool's arguments with `describe_tool`, then call it through that
-  dispatcher: `call_read_tool` for a tool that only reads, `call_tool` for one
-  that changes something (each refuses the other's tools). Do not tell the user
-  something cannot be done before searching.
+- **With `search_tools` listed, the list is only the common tools.** For
+  anything else, call `search_tools` with what you want to do ("start a
+  workspace", "roll back an app", "read a workflow run's logs"). Each result
+  names its `callWith`: read the tool's arguments with `describe_tool`, then
+  call it through that dispatcher: `call_read_tool` for a tool that only reads,
+  `call_tool` for one that changes something (each refuses the other's tools).
+  Do not tell the user something cannot be done before searching. **Without
+  it** (ChatGPT), the list is all there is: STAN, app and workflow secrets and
+  administration are in the dashboard.
 - **The references still apply.** A tool takes the same fields and returns the
   same `data` as the REST route it wraps, so read `references/<feature>.md` for
   what a field means, which values it takes and what to poll. Paths and headers
   in the references are for the REST API only.
-- **Hand multi-step builds to STAN when the user asks for STAN.** `ask_stan`
-  starts or continues a STAN session (a new one needs a chat `modelId` from
-  `list_ai_models`) and answers at once with a `runId` and the session's link
-  in the dashboard: give the user that link. Then call `ask_stan` with only
-  that `runId` to wait for STAN's answer. STAN goes on whatever happens to the
-  wait: if it ends early (your client's own time limit) or answers that STAN is
-  still working, call it again with the same `runId`; never ask the same thing
-  anew, which starts a second run.
+- **Hand multi-step builds to STAN when the user asks for STAN.** `ask_stan`,
+  where listed, starts or continues a STAN session (a new one needs a chat
+  `modelId` from `list_ai_models`) and answers at once with a `runId` and the
+  session's link in the dashboard: give the user that link. Then call
+  `ask_stan` with only that `runId` to wait for STAN's answer. STAN goes on
+  whatever happens to the wait: if it ends early or answers that STAN is still
+  working, call it again with the same `runId`; asking anew starts a second
+  run.
 - **Training calls wait for the training.** Over the MCP server,
   `create_fine_tuning_job`, `create_automl_job` and `run_job` (like `deploy_app`
   and `execute_workflow`) are followed to their end: a task (`tasks/get`) for a
