@@ -85,6 +85,14 @@ strongly/
   examples/             runnable snippets
 ```
 
+## Changing it
+
+A push to `main` that changes `strongly/` releases the
+[Strongly plugin](https://github.com/strongly-ai/strongly-ai-plugin) with it, to
+everyone who has the plugin (`.github/workflows/plugin.yml`). So `main` says only what
+is true on Strongly Cloud today. When the commit shows a failed `plugin` check,
+nothing was released: its log names the text and the rule.
+
 ## How Claude reaches Strongly
 
 The skill teaches Claude to pick the right way in, in this order:
@@ -100,7 +108,7 @@ The skill teaches Claude to pick the right way in, in this order:
   workspace): the platform URL is in the environment and a bearer token is
   injected for you. Nothing to configure.
 - **The REST API from outside Strongly** (your own programs, CI): you provide
-  your Strongly host and a platform **API key** (`Settings -> API Keys`), sent
+  your Strongly host and a platform **API key** (`Profile -> Security -> API Keys`), sent
   as an `X-API-Key` header.
 
 ## Install
@@ -145,7 +153,7 @@ the moment your workspace starts. Nothing to do.
 - Through the REST API from outside Strongly: the address of your install
   (`https://cloud.strongly.ai` for Strongly Cloud, the default, or your
   company's own) and a platform API key, created under
-  `Settings -> API Keys`. This skill never creates keys for you and never
+  `Profile -> Security -> API Keys`. This skill never creates keys for you and never
   handles your passwords.
 
 ## Contributing
