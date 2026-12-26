@@ -421,7 +421,7 @@ share with are the ones in your organization.
 **POSIX on `data/`.** The mount keeps a file's mode (`chmod`; a folder's when it
 is not `755`), symbolic links (relative or absolute) and a file's modification
 time (`os.utime`), all versioned with the file and shown again after a restart, so
-`shutil.copy2`, `python3 -m venv`, `pip install` and `uv` work on it. `chown` is accepted
+`shutil.copy2`, Python virtual environments and package installs work on it. `chown` is accepted
 and not stored (everything is the running user's); hard links (`os.link`) work: a
 second name of the same stored file (one content and history, a write shows through
 every name, `st_nlink` counts the names, unlinking removes one name, the last name

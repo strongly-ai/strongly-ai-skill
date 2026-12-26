@@ -217,14 +217,14 @@ app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
   2026 Node.js security release). An app that ships its own `Dockerfile` is built
   from it as written: base it on a patched Node (`node:22.23.4-alpine` or later),
   never Node 18 or 20, which are end-of-life and get no security fixes.
-- **Express 5** (what `npm i express` installs now): `app.get('*', ...)` crashes
+- **Express 5** (the current release): `app.get('*', ...)` crashes
   at start ("Missing parameter name"). Use `app.get('/{*splat}', ...)` or a final
   `app.use((req, res) => ...)` for the SPA fallback.
 - **`.gitignore` decides what is built.** A volume or GitHub source builds what
   is committed: anything ignored (`dist/`, `build/`, `.env`, a generated file) is
   not in the build. Build artifacts inside the `Dockerfile`, set settings as the
   app's environment variables (not an ignored `.env`), and commit
-  `package-lock.json` so `npm ci` works.
+  `package-lock.json`, which the build installs from.
 
 ### 1e. Where an app keeps its data
 
@@ -365,8 +365,8 @@ arrives, so a field after the file is refused (400).
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-status" | jq -r '.data.status'      # until "completed"
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error&limit=200" | jq -r '.data[].message'   # on "failed"
 # Older lines: ?cursor=<meta.nextCursor> (with the same filters) until meta.nextCursor is null.
-# The whole build log as a file: a signed download link (5 minutes), fetched without credentials.
-curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url' | xargs curl -s -o build.log
+# The whole build log as a file: prints a signed download link (5 minutes, no sign-in).
+curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url'
 
 # Deploy the built image, then poll until the app is healthy. The optional message is
 # kept on the version the deploy records (like a commit message, at most 1,000 characters).

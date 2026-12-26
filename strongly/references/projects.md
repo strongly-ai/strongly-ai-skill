@@ -113,7 +113,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' -d '{
 A GitHub project's code lives on GitHub: a workspace of the project checks the
 repository out with the keys of the user it runs as (never the project owner's), and
 work reaches GitHub by committing and pushing from that workspace. Pull requests and
-checks go through `gh` with the user's own GitHub token (`GH_TOKEN`): see
+checks go through `gh`, signed in with the user's own GitHub token: see
 `references/operate.md` section 7.
 
 ---

@@ -83,7 +83,7 @@ A GitHub-backed project (`references/projects.md` section 2) checks its reposito
 out in the workspace with the user's own SSH key, so `git commit` and
 `git push origin <branch>` work in the workspace terminal as the user. When the user
 has connected a GitHub token (`references/account.md`, `GET /me/github-connection`),
-the workspace also has it as `GH_TOKEN` from its next start, so `gh` works as them:
+the workspace's `gh` is signed in with it from its next start and works as them:
 `gh pr create --fill --base main`, `gh pr checks`, `gh pr view --web`. Never print
 or echo the token. Without a token, push the branch and give the user GitHub's
 compare link (`https://github.com/<owner>/<repo>/compare/<branch>`); a token in

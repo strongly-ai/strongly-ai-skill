@@ -629,7 +629,7 @@ reach a node through STRONGLY_SERVICES when its config names it, not here.
 # removes them all. Allowed on a DEPLOYED workflow: its worker rolls with the
 # change (a new worker starts with it before the old one goes, no downtime).
 curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"environmentVariables": {"MY_DATA_KEY": "a-key", "OLD_SETTING": null}}' \
+  -d '{"environmentVariables": {"REGION": "eu-west", "OLD_SETTING": null}}' \
   "$BASE/workflows/$WID" | jq '.data.environmentVariables'
 ```
 
@@ -640,7 +640,7 @@ are when it starts. They are not part of a version (a restore keeps the current
 ones), `GET /workflows` lists omit them, and a duplicate, clone, template or export
 carries the names with empty values, never a value. `POST /workflows`
 and `POST /workflows/build` take `environmentVariables` too, checked the same
-way. SDK: `client.workflows.update(wid, environment_variables={"MY_DATA_KEY": key})`
+way. SDK: `client.workflows.update(wid, environment_variables={"REGION": "eu-west"})`
 (and `environment_variables=` on `create` and `build`).
 
 ### Secrets (batch, write-only)
@@ -649,14 +649,14 @@ A password or API key the workflow's code needs is a secret, not an
 environment variable (those are plain text in the workflow and its run). A
 secret is stored encrypted, NEVER returned by any call (get, list, export,
 copies, versions, logs, spans), and given to every run (draft and deployed) as
-an environment variable of the same name: `os.environ["PACER_PASSWORD"]`.
+an environment variable of the same name: `os.environ["SITE_LOGIN"]`.
 
 Which code gets them (environment variables, secrets and a run's `secretInputs`
 alike): every node's code - the code node, custom nodes, every other catalog
 node - except two tools that run code a model writes. The Code Interpreter
 tool's code gets none of them. The Web Agent (1.13.0 and later) gets only the
 names its task names, written exactly as the name ("sign in with the password
-in PACER_PASSWORD"; a replayed script gets the names its steps name); a name
+in SITE_LOGIN"; a replayed script gets the names its steps name); a name
 its task does not name is not given, an older Web Agent gets none, and its
 logs show only the names it was given.
 
@@ -664,11 +664,11 @@ logs show only the names it was given.
 # Set or replace (editors; an app calling as its owner too). A deployed
 # workflow's worker rolls with it, no undeploy.
 curl -s -X PUT "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"value": "the-password"}' "$BASE/workflows/$WID/secrets/PACER_PASSWORD"
-# -> {"data": {"name": "PACER_PASSWORD", "setAt": "...", "setBy": "..."}}
+  -d '{"value": "the-password"}' "$BASE/workflows/$WID/secrets/SITE_LOGIN"
+# -> {"data": {"name": "SITE_LOGIN", "setAt": "...", "setBy": "..."}}
 curl -s "${auth[@]}" "$BASE/workflows/$WID/secrets" | jq '.data'   # names only (readers too)
-curl -s -X DELETE "${auth[@]}" "$BASE/workflows/$WID/secrets/PACER_PASSWORD"
-# -> {"data": {"name": "PACER_PASSWORD", "removed": true}}
+curl -s -X DELETE "${auth[@]}" "$BASE/workflows/$WID/secrets/SITE_LOGIN"
+# -> {"data": {"name": "SITE_LOGIN", "removed": true}}
 ```
 
 Names: an env var name; never `STRONGLY_*`, a sandbox name (`PATH`, `HOME`,
@@ -676,7 +676,7 @@ Names: an env var name; never `STRONGLY_*`, a sandbox name (`PATH`, `HOME`,
 variable named as a secret is refused too) -> 400. A copy (duplicate,
 template, import via the export's `secretNames`) keeps the names with
 `setAt: null`: set them on the copy. Never print or log a secret's value in
-node code. SDK: `client.workflows.set_secret(wid, "PACER_PASSWORD", value)`,
+node code. SDK: `client.workflows.set_secret(wid, "SITE_LOGIN", value)`,
 `list_secrets(wid)`, `delete_secret(wid, name)`. STAN: `set_workflow_secret`,
 `list_workflow_secrets`, `delete_workflow_secret`.
 
