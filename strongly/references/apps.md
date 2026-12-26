@@ -42,7 +42,10 @@ is one deploy; discovering it was needed later is a rebuild. At minimum:
   models to wire through the AI Gateway (see §4 + `references/ai-gateway.md`).
 - **Does it read data the user already has** (an existing database, warehouse, or
   bucket)? That is a data **source**, not a new addon (see `references/datasources.md`).
-- **Rough size and always-on?** Resources, and whether it must run 24/7.
+- **Rough size and always-on?** Resources, and whether it must run 24/7. A
+  small web app runs at `cpu` `0.5` and `memory` `1GB`, the least to suggest: a
+  size not more than the platform's own share beside the app is refused, naming
+  that share.
 
 Confirm these up front so the app is scaffolded and deployed with the right
 services wired the first time. If the user's request is ambiguous ("build me a
@@ -222,6 +225,33 @@ app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
   not in the build. Build artifacts inside the `Dockerfile`, set settings as the
   app's environment variables (not an ignored `.env`), and commit
   `package-lock.json` so `npm ci` works.
+
+### 1e. Where an app keeps its data
+
+A deployed app runs as user 1000 and cannot write in its own folder, which
+belongs to root: `mkdir` or a database file beside the code (`/app/data`,
+`./app.db`) ends it at the start with `EACCES: permission denied`. Files outside
+a volume are also gone with every new version and restart. So:
+
+| The data | Where it goes |
+|---|---|
+| Must be kept (records, uploads) | A managed database (`references/addons.md`), or files on a **shared volume** |
+| May be lost at a restart (cache, temporary files) | `/tmp` |
+
+For files, read the folder from an environment variable and put a writable
+default in the `Dockerfile` (`ENV DATA_DIR=/tmp/data`), so the first version
+starts before its volume is there. A shared volume is at
+`/volumes/shared/<volume name>/data`. It needs a `disk` of more than 2 GB, since
+the volume's own cache takes 2 GB of it: use `5GB` or more. In order:
+
+1. Create the app with `cpu`, `memory` and that `disk`.
+2. Create the volume: `create_volume`, `scope` `shared`.
+3. `update_app` with `volumes` (its id) and `environmentVariables`
+   (`DATA_DIR`: `/volumes/shared/<volume name>/data`). The running app rolls out
+   with both at once.
+
+An app that writes its own files (SQLite, a JSON file) runs as one instance: two
+would overwrite each other's data. Use a database for more.
 
 ---
 

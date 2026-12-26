@@ -232,6 +232,9 @@ Rules the build enforces (it rejects the graph with an actionable error otherwis
 - `inputMappings` paths are relative to the data arriving at the node (a webhook
   payload arrives under `data.body.<field>`); a wrong path yields empty output on
   a green run, so verify with a real execution.
+- **Every workflow starts at a trigger node, a test run too**: a graph without
+  one cannot run. For a workflow run on request use `webhook`; there is no
+  "manual" trigger.
 - The run's inputs (a webhook's request, an app's or REST call's `triggerInputs`)
   reach the trigger node, which outputs them. Every node also gets the run's own
   parameters, without the request's headers and signature, at

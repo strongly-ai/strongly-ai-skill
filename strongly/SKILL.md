@@ -140,14 +140,19 @@ terminal), use the Strongly CLI:
 | Follow an app's logs | `follow_app_logs` | `strongly logs -f <app> [--since 10m] [--grep error]` |
 | Open a terminal in a workspace | `open_workspace_terminal` | `strongly terminal <workspace>` |
 
-- Use the `strongly-local` server's tools when they are listed; otherwise run
-  the terminal command (ask before running anything that changes the user's
-  resources).
+- Use the `strongly-local` server's tools; without them run the terminal
+  command (ask before running anything that changes the user's resources). Some
+  clients list tools only when asked: search your tools for
+  `deploy_local_folder` before you decide they are missing.
 - A deploy, push, pull or upload still working after about 40 seconds answers
   `"status": "running"` with a `jobId`: call `get_local_job` with it until it
   ends (`cancel_local_job` stops it).
-- A new app needs a size: an `environmentId`, or `cpu` and `memory`. Ask the
-  user; never pick one silently.
+- A new app needs a size: an `environmentId`, or `cpu` and `memory`. Suggest
+  `0.5` and `1GB` for a small web app (less is refused) and ask the user; never
+  pick one silently.
+- An app cannot write in its own folder. Data it must keep goes in a database,
+  or on a shared volume, which needs a `disk` of more than 2 GB (`apps.md` §1e):
+  settle this before the first deploy.
 - If neither the tools nor the `strongly` command exist, tell the user to
   install the CLI (`brew install strongly-ai/tap/strongly`, or
   `curl -fsSL https://www.strongly.ai/install.sh | sh`) and run
