@@ -288,9 +288,13 @@ model registered without one with
 ```python
 job = client.automl.create_job(
     name="support-classifier",
-    dataset="vol-abc123",          # project volume id, s3:// path, or URL
+    dataset="vol-abc123",          # shared volume id, s3:// path, or URL (a CSV file)
     target_column="label",
+    hardware={"cpu_count": 4, "memory_gb": 16, "disk_gb": 50},
+    output_volume_name="support-models",
     problem_type="tabular",        # tabular | multimodal | timeseries
+    splits={"validation": 0.15, "test": 0.15},
+    group_column="ticket_id",      # rows of one ticket stay in one split
     time_limit=600,
     metric="accuracy",
 )

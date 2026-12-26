@@ -55,7 +55,7 @@ fine-tuned model stands up a self-hosted gateway endpoint (see
 Point AutoML at a CSV and a target column; it trains and ranks models with
 AutoGluon, then you deploy the winner. The dataset can be a **shared volume**
 file, an uploaded file, an `s3://` path, or a CSV imported from an
-object-storage data source. Dataset and output volumes must be SHARED volumes:
+object-storage data source. AutoML trains on CSV files only. Dataset and output volumes must be SHARED volumes:
 a project volume is refused (400 naming it as a project volume) until it is
 changed to shared (`references/compute.md` section 5).
 
@@ -105,13 +105,17 @@ to; a deployed model serves exactly the file versions its training saved), `feat
 `problemType` (`tabular`|`multimodal`|`timeseries`), `predictorType`
 (`auto`|`BinaryClassifier`|`MultiClassifier`|`Regressor`), `preset`
 (`medium_quality` default, `good_quality`, `high_quality`, `best_quality`,
-`optimize_for_deployment`), `timeLimit` (seconds, default 600), `metric`, and `advanced`
-(by section: tabular `model_selection`, `ensemble`, `data_handling`, `training`, `hpo`,
+`optimize_for_deployment`; any other is refused 400. Best, high and good quality train and
+stack many models: give them a longer `timeLimit` and more memory), `timeLimit` (60 to 14400
+seconds, default 600), `splits` (`{validation, test}`, each 0 to 0.3: ask for a test share so the
+model has a score on rows it never saw), `groupColumn` (rows with the same value stay in one
+split: pass it when several rows belong to one case, patient or customer, or the score is too
+good to be true; never a feature), `metric`, and `advanced`
+(only what should differ from the preset, by section: tabular `model_selection`, `ensemble`, `data_handling`, `training`, `hpo`,
 `model_hyperparameters`, `custom`; `timeseries` {`prediction_length`, `freq`, `id_column`,
 `timestamp_column`, ...}; `multimodal` {`text_columns`, `image_columns`, `backbone`, ...}; the
-API reference lists every key). Send `model_hyperparameters` only to fix values: a family given
-values keeps them in every model and `hpo` searches only the rest; without it every family uses
-AutoGluon's defaults, which `hpo` tunes. The id
+API reference lists every key). A family given values in `model_hyperparameters` trains one model
+with them in place of the preset's models of that family. The id
 tools accept **either** the returned `job_id` or the Mongo `_id`.
 
 ```bash
@@ -119,7 +123,8 @@ tools accept **either** the returned `job_id` or the Mongo `_id`.
 # pending, preparing, running, training, evaluating. Terminal: completed | failed.
 JOB=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$BASE/mlops/automl-jobs" -d '{
   "name":"churn-v1","dataset":"<volumeId-or-s3Path>","targetColumn":"churned",
-  "problemType":"tabular","preset":"high_quality","timeLimit":900,
+  "problemType":"tabular","preset":"high_quality","timeLimit":3600,
+  "splits":{"validation":0.15,"test":0.15},
   "hardware":{"cpu_count":4,"memory_gb":16,"disk_gb":50}
 }' | jq -r '.data.job_id')
 
@@ -234,7 +239,10 @@ naming it as a project volume). `datasetVersion` (integer >= 1, optional) pins t
 dataset file version to train on (default: its newest version at creation); the
 job records it as `datasetVersion`, reads only that version even after a restart,
 and a deployed model serves exactly the file versions its training saved. Fine-tuning trains on NVIDIA GPUs only:
-`environment.gpuCount` is 1 to 8 (default 1); `0` is refused (400). `environment.gpuType` is
+`environment.gpuCount` is 1 to 8 (default 1); `0` is refused (400). `dataset.splitRatio`
+(`{train, validation, test}` in percent, adding up to 100, default 90/5/5) divides the rows; a dataset
+too small to give every share a row stops as `validation_failed` before any GPU starts. A job interrupted
+on spot capacity (`environment.useSpot`) trains again from the start. `environment.gpuType` is
 required: one of `GET /compute/gpu-options` (any other, or none, is a 400). Recommended flow:
 `recommend` -> `validate-config` -> `create` -> poll -> `deploy`.
 
