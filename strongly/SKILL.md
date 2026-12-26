@@ -43,9 +43,8 @@ that feature.
 4. **Never handle the user's secrets for them.** Connected through the Strongly
    MCP server or the Strongly CLI, the user is already signed in: never ask for
    an API key, a host or a password. Calling the REST API from outside Strongly,
-   the user creates their own API key; you use it, you never mint one or ask
-   them to paste a password. Treat the API key as sensitive, never put it in a
-   URL or log it.
+   the user creates their own API key and sets it as `STRONGLY_API_KEY`: never
+   mint one, ask for one or a password in the chat, put it in a URL or log it.
 5. **No fabricated success.** If a call errors or a build fails, report the
    status and the error honestly. Do not paper over a failure.
 
@@ -54,11 +53,16 @@ that feature.
 There are four ways to reach Strongly. Check them in this order **before** doing
 anything else, and use the first that applies.
 
+**You have no `strongly` tools, but this skill came with the Strongly plugin**
+(its file is inside a `plugins` folder): the server is installed and waits for the
+user to sign in. That is the one next step, not the CLI and not an API key. Claude
+Code: `/mcp`, then **strongly**. Antigravity: **Plugins > Installed > Strongly >
+Sign in** (in its CLI, `/plugin`). Codex: `codex mcp login strongly`. Elsewhere: the
+client's list of MCP servers.
+
 ### 1. The Strongly MCP server is connected: use its tools
 
-You are in an AI client (Claude Code, Claude, Codex, ChatGPT, Cursor, VS Code,
-Gemini CLI, Windsurf, …) where the Strongly MCP server is connected: you have
-tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
+You have tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
 `call_read_tool`, `call_tool`, `ask_stan` and `search_docs` from a server named
 `strongly` (or `strongly-<host>` for a second install).
 
@@ -191,26 +195,23 @@ curl -s "$STRONGLY_API_URL/api/v1/apps"
 **Outside Strongly**, without the MCP server (a program or script that calls
 Strongly, a CI job, an AI client where the server is not connected), none of
 the `STRONGLY_*` env vars are set.
-- In an AI client, offer to connect the Strongly MCP server first:
-  `strongly setup <client>`, or the client's own way to add `<HOST>/mcp` as a
-  remote MCP server (the user signs in through the browser). Use an API key
-  only when the user prefers it, or for a program that runs on its own.
+- In an AI client, offer to connect the MCP server first: `strongly setup
+  <client>`, or `<HOST>/mcp` added as a remote server. An API key is for a
+  program that runs on its own, or when the user prefers it.
 - You must supply the **host**: `<HOST>/api/v1`, where `<HOST>` is the Strongly
   install the user signs in at: `https://cloud.strongly.ai` (Strongly Cloud, the
   default) or another, such as their company's own. Ask which when it is not
   clear; never guess any other host.
 - Authenticate with an API key header: **`X-API-Key: <key>`** on every request.
-  The user creates a key in the UI under **Settings → API Keys** (a.k.a.
-  Profile → Security → API Keys). You never mint one or ask them to paste a
-  password, only the API key.
+  The user creates it under **Profile → Security → API Keys** and sets it in
+  `STRONGLY_API_KEY` themselves; you only use the variable.
 
 ```bash
 # Outside Strongly: explicit host + API key.
 curl -s -H "X-API-Key: $STRONGLY_API_KEY" "$HOST/api/v1/apps"
 ```
 
-Inside or outside, the REST request shape (paths, bodies, envelope) is
-identical, only the base URL and auth differ. Below, `$BASE` means `$STRONGLY_API_URL/api/v1` inside
+Below, `$BASE` means `$STRONGLY_API_URL/api/v1` inside
 Strongly or `$HOST/api/v1` outside.
 
 **Scopes.** API keys carry scopes (`apps:write`, `apps:deploy`,
