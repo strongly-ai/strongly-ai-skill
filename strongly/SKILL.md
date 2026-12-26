@@ -351,7 +351,7 @@ Read the matching reference before doing detailed work in that area:
 | **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user and their forwarding by email and push, the GitHub token STAN reads repositories with and `gh` in your own workspaces uses) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/inbox-forwarding`, `/me/github-connection` |
 | **Operating what you built**: verify a deploy (build, rollout `reason`/`logTail`, health), fix a failed build from its logs, watch workflow runs (spans, dead letters, alert rules) and agents, rightsize from FinOps savings, test with saved test cases, push and open pull requests from a workspace | `references/operate.md` | `/apps/:id/build-status`, `/apps/:id/status`, `/workflows/-/executions`, `/finops/costs/savings`, `/workflows/:id/test-cases` |
 | The **REST API itself**: safe retries (`Idempotency-Key`), what owners, editors and admins may do | `references/rest-api.md` | every route |
-| Doing any of the above **in Python** (e.g. inside a workspace or a training script) | `references/python-sdk.md` | the `strongly` package (`pip install strongly`) |
+| Doing any of the above **in Python** (e.g. inside a workspace or a training script) | `references/python-sdk.md` | the `strongly` package |
 
 Prefixes are a hint, not the contract: the reference for each area lists the exact
 paths, methods, and params. Do not guess a path from the prefix. When you're
