@@ -216,8 +216,8 @@ a large size, read the pool's `allowedSizes` (`instanceType`, `maxCpu`, `maxMemo
 
 ## 5. Volumes
 
-A project's volume has two halves that mount together. The **code half** is a
-git repository; the **data half** is a per-file versioned file store: in a
+A project's volume has two halves that mount together. The **code half** is a git
+repository; the **data half** is a per-file versioned file store: in a
 workspace each file you wrote becomes a new version of that file when you Sync; a
 job run or an app saves each written file as a new version on its own; a write
 over REST is a new version at once. Reads return the latest or a pinned version.

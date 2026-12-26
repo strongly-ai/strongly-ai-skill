@@ -851,17 +851,14 @@ token:
 - **`Authorization: Bearer <jwt>`**, set for server-to-server / agent calls
   (e.g. a Strongly agent acting in your app as its owning user).
 
-Read either. Verify if the signing secret is present in the app's environment,
-otherwise decode (the proxy is the trust boundary: only the platform reaches the
-app). Identity is under `claims.user` (or `claims.owner`):
+Read either and decode it. An app holds no signing secret and needs none: the
+proxy is the trust boundary, only the platform reaches the app. Identity is under
+`claims.user` (or `claims.owner`):
 
 ```js
 // auth.js (from kanban)
 import jwt from 'jsonwebtoken';
-const readClaims = (t) => { if (!t) return null;
-  const s = process.env.STRONGLY_JWT_SECRET;
-  try { return s ? jwt.verify(t, s) : jwt.decode(t); }   // bad signature w/ secret => reject
-  catch { return null; } };
+const readClaims = (t) => (t ? jwt.decode(t) : null);   // null when it is not a token
 const extractToken = (req) => req.headers['x-strongly-user-token']
   || (req.headers.authorization?.match(/^Bearer\s+(.+)/i)?.[1]) || null;
 

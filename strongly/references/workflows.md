@@ -154,8 +154,8 @@ node; saves, draft runs and deploys never change it. To pin a node to a
 specific version (e.g. to match another instance), name `nodeVersion` in
 `POST /workflows/build` or `add_node`, or set it on an existing node with
 `PATCH /workflows/:workflowId/nodes/:id` (`update_node`); a version that is
-not published is refused (400) and the error lists the published ones. An
-export carries each node's `nodeVersion` and an import pins exactly it. A
+not published is refused (400) and the error lists the published ones. An export
+carries each node's `nodeVersion` and an import pins exactly it. A
 template always takes the latest.
 
 An input that is also a setting (a database source's `query`, the REST API
@@ -637,8 +637,8 @@ Values are strings. A name the sandbox sets (`PATH`, `HOME`, `PYTHONPATH`,
 `WORKFLOW_ID`, `EXECUTION_ID`, `NODE_ID`, ...) and `STRONGLY_API_KEY` are refused
 (400); a streaming workflow or an agent takes none. A draft run gets them as they
 are when it starts. They are not part of a version (a restore keeps the current
-ones), `GET /workflows` lists omit them, and a duplicate, clone, template or
-export carries the names with empty values, never a value. `POST /workflows`
+ones), `GET /workflows` lists omit them, and a duplicate, clone, template or export
+carries the names with empty values, never a value. `POST /workflows`
 and `POST /workflows/build` take `environmentVariables` too, checked the same
 way. SDK: `client.workflows.update(wid, environment_variables={"MY_DATA_KEY": key})`
 (and `environment_variables=` on `create` and `build`).
