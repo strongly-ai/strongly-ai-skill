@@ -1152,7 +1152,7 @@ one; `strongly.manifest.yaml` is the file the build reads.
 - [ ] `strongly.manifest.yaml` in the app root with a `type` the builder accepts.
 - [ ] Server: listen on `PORT`, else 3000; base from `STRONGLY_URL` (the platform sets it), read once at startup; static `/assets` before auth; 404 static-looking paths in the SPA fallback; asset paths rewritten to `STRONGLY_URL`; `Cache-Control: no-store` on the shell.
 - [ ] `GET /health → 200`.
-- [ ] Identity by reading `X-Strongly-User-Token` **or** `Authorization: Bearer`; verify-if-secret-else-decode; no invented user.
+- [ ] Identity by reading `X-Strongly-User-Token` **or** `Authorization: Bearer` and decoding it; no invented user.
 - [ ] Services from `STRONGLY_SERVICES`, matched on `configId`, internal addons hidden.
 - [ ] Artifacts saved to the Library; downloads via 302 to a short-lived pre-signed URL.
 - [ ] After deploy: build `completed` AND app healthy before declaring success; read build-logs on failure.
