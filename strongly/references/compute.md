@@ -27,7 +27,7 @@ proxy, and identity mechanics.
 whichever applies, and set the key once (outside Strongly):
 
 ```bash
-export STRONGLY_API_KEY=sk-...        # Settings -> API Keys
+export STRONGLY_API_KEY=sk-...        # Profile -> Security -> API Keys
 BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")
 # Inside Strongly (a workspace, app or job): BASE="$STRONGLY_API_URL/api/v1"; auth=()   # signed in as you, no key
 ```

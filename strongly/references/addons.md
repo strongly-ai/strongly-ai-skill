@@ -17,7 +17,7 @@ inside Strongly the base is `$STRONGLY_API_URL/api/v1` and the bearer is
 auto-injected. Below, `$BASE` is whichever applies. Set once (outside Strongly):
 
 ```bash
-BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")   # Settings -> API Keys (addons:read, addons:write, addons:deploy)
+BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")   # Profile -> Security -> API Keys (addons:read, addons:write, addons:deploy)
 # Inside Strongly instead: BASE="$STRONGLY_API_URL/api/v1"; auth=()   (no header, see SKILL.md)
 ```
 

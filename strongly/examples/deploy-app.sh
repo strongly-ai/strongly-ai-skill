@@ -14,7 +14,7 @@ set -euo pipefail
 NAME="${1:?usage: deploy-app.sh <name> <bundle.zip>}"
 BUNDLE="${2:?usage: deploy-app.sh <name> <bundle.zip>}"
 HOST="${HOST:?set HOST to your Strongly host, e.g. https://app.strongly.ai}"
-: "${STRONGLY_API_KEY:?set STRONGLY_API_KEY (Settings -> API Keys)}"
+: "${STRONGLY_API_KEY:?set STRONGLY_API_KEY (Profile -> Security -> API Keys)}"
 
 api() { curl -fsS -H "X-API-Key: $STRONGLY_API_KEY" "$@"; }
 

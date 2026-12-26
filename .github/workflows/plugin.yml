@@ -1,0 +1,58 @@
+# .github/workflows/plugin.yml
+#
+# Releases the Strongly plugin (strongly-ai/strongly-ai-plugin) with this skill,
+# on every push to main that changes strongly/. The plugin's own
+# scripts/release-skill.sh takes the newest skill, raises the patch version and
+# runs every check, those of Claude's directory included; this pushes the commit and
+# its tag, and the tag publishes the plugin's stable branch.
+#
+# A failed check publishes nothing and shows here, on the commit that caused it.
+# Pushes made while a release runs go out together in the next one.
+#
+# PLUGIN_DEPLOY_KEY: the private half of a deploy key of strongly-ai-plugin (write),
+# which reaches that repository and no other.
+name: plugin
+
+on:
+  push:
+    branches: [main]
+    paths: ['strongly/**', '.github/workflows/plugin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: strongly-ai/strongly-ai-plugin
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.PLUGIN_DEPLOY_KEY }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
+      - name: Take the newest skill and check the plugin with it
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sh scripts/release-skill.sh
+      - name: Publish
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
+            git push --dry-run origin HEAD:refs/heads/main
+            echo "Nothing to publish."
+            exit 0
+          fi
+          tag=$(git tag --points-at HEAD 'plugin-v*')
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+          echo "Published $tag: https://github.com/strongly-ai/strongly-ai-plugin/actions/workflows/stable-channel.yml"
