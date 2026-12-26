@@ -269,7 +269,7 @@ An app builds from one of three **sources**, then deploys the built image:
 
 1. **Under `/volumes/`: ask the volume, not git.** Run `pwd`. If it is inside
    `/volumes/<scope>/<volume name>/code`, the code is on that volume. Do NOT
-   decide from `git remote -v`: a volume's code dir is always a git clone, so it
+   decide from `git remote -v`: a volume's code dir is always a git checkout, so it
    always shows a remote. Read the volume instead (`GET /volumes`, match the
    name, look at `code.filesystemType`):
    - `strongly` (the default): deploy from the **volume**. No GitHub repo, SSH
@@ -288,7 +288,7 @@ An app builds from one of three **sources**, then deploys the built image:
 
 A workspace mounts its project volume's code at `/volumes/local/<volume name>/code`
 (the code you write; under `/volumes/shared/` code is read-only, and a volume created
-as shared has none). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
+as shared has none). That directory is a git checkout of the volume's code. The build takes the volume's code **as last synced**, so sync first:
 
 ```bash
 # 1) Save the code to the volume: the workspace's Sync (commits and pushes the
