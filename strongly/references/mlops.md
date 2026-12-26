@@ -52,8 +52,8 @@ fine-tuned model stands up a self-hosted gateway endpoint (see
 
 ## 1. AutoML  (scope `ml-workbench:read` / `ml-workbench:write`)
 
-Point AutoML at a CSV and a target column; it trains and ranks models with
-AutoGluon, then you deploy the winner. The dataset can be a **shared volume**
+Point AutoML at a CSV and a target column; it trains and ranks models,
+then you deploy the winner. The dataset can be a **shared volume**
 file, an uploaded file, an `s3://` path, or a CSV imported from an
 object-storage data source. AutoML trains on CSV files only. Dataset and output volumes must be SHARED volumes:
 a project volume is refused (400 naming it as a project volume) until it is
@@ -84,7 +84,7 @@ When a tabular or multimodal job completes, that serving image is built at once 
 `servingImage`: `status` building, completed or failed with `error`), so a model published later still
 deploys after its trainer image has been retired; a publish while it builds waits for it.
 
-A job's scores (`metrics.val_score`, `metrics.test_score`, leaderboard `score`) are AutoGluon's in
+A job's scores (`metrics.val_score`, `metrics.test_score`, leaderboard `score`) are in
 `models_info.eval_metric`: higher is better, so an error metric (RMSE, MAE, MASE, log loss) is
 negative. Report it with the sign flipped, in the metric's units, never as a percentage.
 The job's experiment runs differ: their `val_score` and `test_score` are already in the metric's
