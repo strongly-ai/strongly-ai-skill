@@ -310,6 +310,11 @@ job = client.fine_tuning.retrieve_job(job.id)   # poll job.status
 client.fine_tuning.deploy_model(job.id, deployment_name="support-tone")
 ```
 
+To classify documents or find entities in them, add `task="document-classification"` or
+`"entity-extraction"` and `text_task={"text_column": ..., "label_column": ...}` (or
+`"entities_column"`); `deploy_model` then returns a registered model
+(`references/mlops.md`, Text models).
+
 Related: `client.drift_detection` (the platform side is `references/drift.md`
 and `references/model-evaluation.md`) and `client.feature_store`
 (`references/mlops.md`).
