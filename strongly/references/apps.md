@@ -977,6 +977,11 @@ const model = gw?.available_models?.[0];            // { _id, vendor_model_id, p
 const ttsModels = (gw?.available_models ?? []).filter((m) => m.purposes.includes('tts'));
 // POST `${gw.base_url}/...` with model: model._id (a vendor name can belong to several models); see references/ai-gateway.md.
 
+// ML MODEL from the model registry (mlModels). Its endpoint is the complete address: add nothing, send no key.
+const ml = s.mlmodels?.find((m) => m.name === 'churn');  // { id, name, endpoint, framework, problem_type, version, ... }
+// POST ml.endpoint { "input_data": { tenure: 12, plan: "pro" } }   (one row, or a list of rows)
+//   -> { prediction, predictions: [..], probabilities?: [[..]], latency_ms }
+
 // WORKFLOWS you connected:
 const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endpoints.proxy_url (no auth header of your own)
 // A direct trigger call carries your app's identity: the pod's auth proxy signs it with the app owner's
@@ -986,7 +991,8 @@ const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endp
 
 - Everything hangs off `STRONGLY_SERVICES.services`. Addons and data sources are
   `services.<addons|datasources>.<type>[]`; the AI gateway is `services.aigateway`
-  (`available_models` + `providers` + `base_url`); workflows are `services.workflows`.
+  (`available_models` + `providers` + `base_url`); ML models are `services.mlmodels[]`;
+  workflows are `services.workflows`.
 - Match a specific store on **`configId`** (stable, = the manifest addon `id`), not
   the dynamic `id` (`mongodb-abc123`), when a type has more than one.
 - Respect **`internal: true`** addons (the app's own store), hide them from any
@@ -1003,8 +1009,8 @@ const wf = s.workflows?.available_workflows?.[0];   // POST its input to wf.endp
   "/etc/strongly/addon-ca/ca.crt" }`. See `references/addons.md` section 13.
 
 You choose what's wired at create time by declaring ids in the `addons`,
-`dataSources`, `aiModels`, `workflows` arrays (discover via `GET $BASE/addons`,
-`/data-sources`, `/ai-gateway/models`, `/workflows`). How you pass them depends on the route:
+`dataSources`, `aiModels`, `mlModels`, `workflows` arrays (discover via `GET $BASE/addons`,
+`/data-sources`, `/ai-gateway/models`, `/mlops/models`, `/workflows`). How you pass them depends on the route:
 - JSON `POST $BASE/apps` and `PATCH $BASE/apps/:id`: send them as top-level body
   fields, e.g. `{"addons":["<id>"]}`. On `PATCH` each array REPLACES the connected set.
 - Multipart `POST $BASE/apps/import` (zip bundle): they are NOT standalone form
