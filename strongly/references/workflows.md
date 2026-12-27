@@ -354,7 +354,7 @@ Pass `"workflowType": "streaming"` to build a streaming graph (see section 6).
 | DELETE | `/workflows/:workflowId/nodes/:id` | Remove a node and its connections (`204`) |
 | PUT | `/workflows/:workflowId/nodes/:id/input-mappings` | Set `inputMappings` (`{ targetField: "data.sourceField" }`), saved to `node.data.inputMappings`, the one place the builder and the run read them (`GET /workflows/:id` shows them there) |
 | PUT | `/workflows/:workflowId/nodes/:id/passthrough-values` | Set `passThroughValues` (`values`: `{outputKey: "inputName"}`, saved to `node.config`): copies the node's input `inputName` (one of its `inputMappings` keys, so map it first) into its output as `data.<outputKey>` |
-| POST | `/workflows/:id/connections` | Connect nodes (`sourceNodeId`, `targetNodeId`, `sourcePort`, `targetPort`; agent nodes use `targetPort` `"ai"` or `"tools"`; streaming feedback edges pair `feedback` with `maxIterations`) |
+| POST | `/workflows/:id/connections` | Connect nodes (`sourceNodeId`, `targetNodeId`, `sourcePort`, `targetPort`; agent nodes use `targetPort` `"ai"` or `"tools"`; in a streaming workflow the connection that leads back, such as a tool's result to its agent, takes `feedback: true` with `maxIterations`, the most times one frame may pass it) |
 | DELETE | `/workflows/:workflowId/connections/:id` | Remove a connection (`204`; use a REAL id from `GET /workflows/:id`; never invent one) |
 | POST | `/workflows/:id/arrange` | Auto-arrange nodes left-to-right |
 
