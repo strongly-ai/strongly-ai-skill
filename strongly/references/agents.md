@@ -333,7 +333,14 @@ needs a redeploy), `dreaming` (boolean, `false` by default; Capabilities > "Drea
 agent reads what its owner said to it and suggests changes to its own memories and skills; each
 suggestion waits in the owner's Agent Inbox and changes nothing until they accept it;
 `GET /primitives/dream-proposals` lists them, `POST /primitives/dream-proposals/:id/revert` takes an
-accepted one back; no redeploy), `contextPolicy`,
+accepted one back; no redeploy), `voice` (`{enabled, speechToTextModelId, textToSpeechModelId, voice}`,
+all four, replacing the stored setting; `null` removes it; Channels > "Voice": people talk with the
+agent in a call, answered in speech by the agent itself; `voice` is one of the speaking model's
+`GET /ai-gateway/models/:id/options` voices; applies at once while the agent runs, no redeploy; not for
+an encrypted agent, an app's agent or a clone; `GET /agents/:id/config` then answers `voiceChannel`
+`{state, deployError, workflowId}`: open a call with `POST /streaming-sessions` on that `workflowId`,
+`metadata` `answerWhen` `every_turn` or `when_asked`, `agentContext`, `conversationTitle`),
+`contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),

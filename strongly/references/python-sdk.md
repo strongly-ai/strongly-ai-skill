@@ -471,6 +471,10 @@ the parts of a hard question at the same time (off by default; applied by `redep
 `client.agents.update_config(agent_id, team_agent_ids=["wf_b", "wf_c"])` lets the agent ask those
 agents of the same owner to do parts of its work, several at the same time (none by default; applied
 by `redeploy`); `client.agents.list_team(agent_id)` names them.
+`client.agents.update_config(agent_id, voice={"enabled": True, "speechToTextModelId": "...",
+"textToSpeechModelId": "...", "voice": "..."})` lets people talk with the agent in a call (applies at
+once; `voice=False` removes it); `client.agents.config(agent_id).voice_channel` holds the `workflow_id`
+for `client.streaming.start_session(...)`.
 `client.agents.update_config(agent_id, dreaming=True)`, and for STAN
 `client.stan_settings.update_preferences(dreaming=True)`, suggest changes to memories and skills once
 a day (off by default). Each waits in the user's Agent Inbox; `client.dream_proposals.list()` reads

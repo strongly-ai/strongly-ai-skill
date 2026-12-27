@@ -779,6 +779,11 @@ Wiring rules (the graph is validated at save/deploy and at session start):
   streaming-stt / speaker-diarization take `speech-to-text`; streaming-tts
   takes `text-to-speech`; everything chat-shaped takes `llm`.
 - One trigger, at least one response, every required input and connector wired.
+- **One of the user's agents in the session.** `streaming-ask-agent` sends what is said to a user agent
+  and passes its answer on while it is written: turn-detection `turn_out` -> `turn_in`, trigger
+  `text_out` -> `text_in`, `response_out` -> streaming-tts `response_in`. Config `agentId` (one of the
+  user's own, started) and `answerWhen` (`every_turn`, or `when_asked`: silent until typed text asks).
+  To only give an agent a voice, build no workflow: set its `voice` (agents.md).
 
 ```bash
 # Deploy (202; poll the deployments list until status is "deployed").
@@ -806,15 +811,15 @@ curl -s -X DELETE "${auth[@]}" "$BASE/streaming-sessions/$SID"
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/streaming-workflows` · `/streaming-workflows/:id` | List / get streaming workflows |
-| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpuType`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idleTimeoutSeconds` 60-86400, `maxSessionDurationSeconds` 300-604800, `maxConcurrentSessions` 1-10000 (each a limit only when set: none by default; `null` removes one set before; with no length cap, a redeploy ends each live session: the socket closes 1012 with reason `workflow_redeployed` and the client opens a new session), `autoscaling` `{enabled, minReplicas 0-20, maxReplicas 1-50, targetSessionsPerPod 1-100, scaleDownCooldownSeconds 60-900}`; omitted settings keep the previous deploy's) |
-| POST | `/streaming-workflows/:id/undeploy` | Tear down; return to draft |
+| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpuType`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idleTimeoutSeconds` 60-86400, `maxSessionDurationSeconds` 300-604800, `maxConcurrentSessions` 1-10000 (each a limit only when set: none by default; `null` removes one set before), `autoscaling` `{enabled, minReplicas 0-20, maxReplicas 1-50, targetSessionsPerPod 1-100, scaleDownCooldownSeconds 60-900}`; omitted settings keep the previous deploy's). On a workflow already deployed: live sessions finish on the version they began with, new ones get the new version |
+| POST | `/streaming-workflows/:id/undeploy` | Tear down; return to draft. Live sessions end (socket closes 1001), transcript and recording kept |
 | GET | `/streaming-workflows/:id/deployments` · `/sessions` | Deployments (`status` deploying / deployed / undeploying / undeployed / failed; `ephemeral: true` rows are builder test workers) / sessions for a workflow |
 | POST | `/streaming-sessions` | Start a session (`workflowId` required, `mode` production / draft); returns `sessionId`, `wsUrl`, `wsToken` (and `publicWsUrl` when called from inside the platform) |
 | POST | `/streaming-sessions/:id/refresh` | A fresh `wsToken` for a live session, from its current one (body `wsToken`); a session with no length cap starts with a short-lived token the client keeps fresh while the session is live. 409 `session_ended` / `workflow_undeployed` once it can no longer be used; answers like start |
 | GET | `/streaming-sessions` · `/streaming-sessions/:id` | List / get sessions (a `failed` session's `failure_reason` says why: `deployment_failed` = its worker could never start, and the session fails at once instead of waiting in `pending`; the reason, in plain words, is in the last `state_history` entry) |
 | GET | `/streaming-sessions/:id/status` | Live deployment readiness (gate on `deployment.health.replicas.ready >= 1`) |
 | POST | `/streaming-sessions/:id/inject` | Inject a text message (`text` required, `role`) |
-| DELETE | `/streaming-sessions/:id` | End the live session |
+| DELETE | `/streaming-sessions/:id` | End the live session (its socket closes 1000 `session_ended`). A socket closed 1012 (`workflow_redeployed`, `pod_shutdown`): start a new session |
 | GET | `/streaming-sessions/:id/transcript` · `/logs` · `/recordings` · `/errors` · `/handoffs` | Inspect a session; `errors` is the first stop when a voice session misbehaves |
 
 ---
