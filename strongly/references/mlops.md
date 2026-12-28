@@ -120,8 +120,10 @@ good to be true; never a feature), `metric`, and `advanced`
 `model_hyperparameters`, `custom`; `timeseries` {`prediction_length`, `freq`, `id_column`,
 `timestamp_column`, ...}; `multimodal` {`text_columns`, `image_columns`, `backbone`, ...}; the
 API reference lists every key). A family given values in `model_hyperparameters` trains one model
-with them in place of the preset's models of that family. The id
-tools accept **either** the returned `job_id` or the Mongo `_id`.
+with them in place of the preset's models of that family. Name where the
+trained model goes with exactly one of `outputVolumeId` (a shared volume you have) or
+`outputVolumeName` (a new one to create). Every path takes the job's `_id`, which create returns; its
+`jobId` is not found.
 
 ```bash
 # Create, then POLL to a terminal state before touching results. Active states:
@@ -130,8 +132,9 @@ JOB=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$BASE/ml
   "name":"churn-v1","dataset":"<volumeId-or-s3Path>","targetColumn":"churned",
   "problemType":"tabular","preset":"high_quality","timeLimit":3600,
   "splits":{"validation":0.15,"test":0.15},
-  "hardware":{"cpu_count":4,"memory_gb":16,"disk_gb":50}
-}' | jq -r '.data.job_id')
+  "outputVolumeName":"churn-models",
+  "hardware":{"cpuCount":4,"memoryGb":16,"diskGb":50}
+}' | jq -r '.data._id')
 
 poll "$BASE/mlops/automl-jobs/$JOB/status"
 # On failure, read logs; do NOT report success:
