@@ -69,15 +69,27 @@ install).
   install when they connected the server (OAuth), and every tool runs as them,
   with their permissions. Never ask for an API key or a host, and never fall
   back to `curl` with a key.
-- **With `search_tools` listed, the list is only the common tools.** For
-  anything else, call `search_tools` with what you want to do ("start a
-  workspace", "roll back an app", "read a workflow run's logs"). Each result
+- **The listed tools take apps, agents, workflows and models from start to
+  finish**, with the projects, workspaces, volumes, skills, data sources,
+  add-ons and experiments they need, and sharing. Some do one operation on
+  several kinds of things, named by `resourceType`: `start_resource`,
+  `stop_resource`, `restart_resource`, `get_logs`, `list_training_jobs`,
+  `get_training_job`, `deploy_model`, `get_permissions`, `add_member`,
+  `remove_member`, `set_visibility`. Where a reference names a tool that is
+  not listed, such as `start_app`, look for its operation here first
+  (`start_resource` with `resourceType: "app"`).
+- **With `search_tools` listed, every other tool is found by search.** For
+  anything the listed tools do not do, call `search_tools` with what you want
+  to do ("schedule a job", "set a budget", "read my inbox"). Each result
   names its `callWith`: read the tool's arguments with `describe_tool`, then
   call it through that dispatcher: `call_read_tool` for a tool that only reads,
   `call_tool` for one that changes something (each refuses the other's tools).
-  Do not tell the user something cannot be done before searching. **Without
-  it** (ChatGPT), the list is all there is: STAN, app and workflow secrets and
-  administration are in the dashboard.
+  Do not tell the user something cannot be done before searching.
+- **In ChatGPT and Codex the listed tools are all there are.** For anything
+  else, offer the user STAN (`ask_stan`) or the dashboard.
+- **Credits and administration are in the dashboard only.** The listed tools
+  take no secrets either: the user enters an app's and a workflow's secrets and
+  a connector's keys there.
 - **The references still apply.** A tool takes the same fields and returns the
   same `data` as the REST route it wraps, so read `references/<feature>.md` for
   what a field means, which values it takes and what to poll. Paths and headers
@@ -91,20 +103,18 @@ install).
   working, call it again with the same `runId`; asking anew starts a second
   run.
 - **Training calls wait for the training.** Over the MCP server,
-  `create_fine_tuning_job`, `create_automl_job` and `run_job` (like `deploy_app`
-  and `execute_workflow`) are followed to their end: a task (`tasks/get`) for a
-  client that takes tasks, otherwise the call itself is held with progress
-  until the job or run ends (no deadline); a client that asks for no progress
-  is answered at once with the read that follows it. A failure ends it at once, as an
+  `create_fine_tuning_job` and `create_automl_job` are followed to their end: a
+  task (`tasks/get`) for a client that takes tasks, otherwise the call itself is
+  held with progress until the job ends (no deadline); a client that asks for no
+  progress is answered at once with the read that follows it. A failure ends it at once, as an
   error with `failure`: the phase, the error, the log lines, how the worker
   ended, the cause and two things to try (STAN's `training-debug` playbook).
   Offer those two options to the user; do not poll or sleep yourself.
 - **STAN's offer and notes.** A tool result may end with a text block from
   STAN (`_meta["ai.strongly/stan"]`). Until the user answers, each connection
   is offered once (and once more when something it started fails): pass the
-  offer to the user and, when they answer, make the call the offer names:
-  `call_tool` with name `update_stan_copilot` (not listed) and arguments
-  `{"mode": ...}`, `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
+  offer to the user and, when they answer, call `update_stan_copilot` with
+  `mode` `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
   one setting for all their MCP clients). Never answer it for them. If its
   answer carries a `note` (STAN has no model yet), tell the user. A block
   starting "STAN:" is a note about a resource this connection worked on that
@@ -122,7 +132,7 @@ install).
   needs, never to create an API key instead. A tool "outside what this
   connection is narrowed to" means the server was added with a narrower URL.
 - **Narrower connections.** Users who want fewer tools add a narrower URL
-  instead of `<HOST>/mcp`: `<HOST>/mcp/readonly` (reads only, no `call_tool`,
+  instead of `<HOST>/mcp`: `<HOST>/mcp/readonly` (reads only, no
   `ask_stan` or `update_stan_copilot`), `<HOST>/mcp/x/<toolset>` (one area: `account`, `apps`, `data`,
   `projects`, `agents`, `workflows`, `ai-gateway`, `mlops`, `library`,
   `governance`, `finops`, `stan`; add `/readonly` for both), or `?project=<id>`
