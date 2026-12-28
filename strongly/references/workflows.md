@@ -74,7 +74,7 @@ Wire real connections, not invented ones. List what the user actually has:
 | GET | `/workflow-nodes/suggest-mappings` | Compare two types: source output fields, target input fields, suggested mappings (`sourceType`, `targetType`, optional categories) |
 | GET | `/workflow-nodes/services/data-sources` | Connected data sources usable as nodes |
 | GET | `/workflow-nodes/services/addons` | Connected addons usable as nodes |
-| GET | `/workflow-nodes/services/models` | AI models the gateway will serve (ranked) |
+| GET | `/workflow-nodes/services/models` | AI models the gateway will serve |
 | GET | `/workflow-nodes/services/data-source-fields/:id` | Credential fields a datasource type needs |
 | POST | `/workflow-nodes` | Register a REUSABLE custom node type. |
 | PATCH | `/workflow-nodes/:id` | Update a custom node type (only the fields sent change) |
