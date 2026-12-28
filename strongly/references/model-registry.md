@@ -287,6 +287,21 @@ records, actuals and the Record inputs setting are in
 `references/model-evaluation.md`; drift is `references/drift.md`; comparing
 models on live traffic is `references/ab-testing.md`.
 
+**Forecasts** (framework `strongly-automl-timeseries`): `inputData` is
+`{ "instances": rows }`, each row an object with the training table's columns
+(the model's `schema.forecast` names them).
+
+- Send the past rows of each series with the target; the forecast continues from
+  the last row that has a target value.
+- When `schema.forecast.knownCovariates` is not empty, also send one row for each
+  of the next `predictionLength` steps, with those columns and no target.
+- `predictions` holds one entry per series, in the order sent: `{ series,
+  quantileLevels, forecast: [{ timestamp, mean, quantiles }] }`, with `quantiles`
+  in the order of `quantileLevels`. A model of one series (no `schema.forecast.idColumn`)
+  takes rows without an ID column and answers `series: null`.
+- The steps are dated as the table's rows are (months by their first day stay on it).
+- Rows it cannot use answer **400** with the reason.
+
 A prediction runs as long as it takes (no read deadline). Send a predict again
 only when it never reached the model: the connection did not open, or the answer
 is **503** (the model is starting, every replica is busy, or an AI Gateway replica

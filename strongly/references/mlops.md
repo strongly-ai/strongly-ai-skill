@@ -79,12 +79,12 @@ unsure answers must be marked for review, or to find entities.
 | `POST /mlops/automl-jobs/:id/dataset/download` | A signed download link (5 minutes) to the dataset file the job staged (an upload, or a feature service job's entity/label file) | path `id` |
 | `POST /mlops/automl-jobs/:id/stop` | Stop a running job | path `id` |
 | `DELETE /mlops/automl-jobs/:id` | Delete a job | path `id` |
-| `POST /mlops/automl-jobs/:id/deploy` | Publish the best model of a tabular or multimodal job to the model registry (a timeseries job's is refused; so is a job that records no `trainerImage`: retrain it) | path `id`, `registryName?` |
+| `POST /mlops/automl-jobs/:id/deploy` | Publish the job's best model to the model registry and serve it (a job that records no `trainerImage` is refused: retrain it) | path `id`, `registryName?` |
 
 A job records the trainer image it ran on, by its digest (`trainerImage`); its experiment run
 (`systemInfo.trainerImage`) and the published model's `artifact.trainerImage` carry it, and the
 model is always served on that image, whatever trainer is current.
-When a tabular or multimodal job completes, that serving image is built at once (the job's
+When a job completes, that serving image is built at once (the job's
 `servingImage`: `status` building, completed or failed with `error`), so a model published later still
 deploys after its trainer image has been retired; a publish while it builds waits for it.
 
@@ -117,8 +117,8 @@ model has a score on rows it never saw), `groupColumn` (rows with the same value
 split: pass it when several rows belong to one case, patient or customer, or the score is too
 good to be true; never a feature), `metric`, and `advanced`
 (only what should differ from the preset, by section: tabular `model_selection`, `ensemble`, `data_handling`, `training`, `hpo`,
-`model_hyperparameters`, `custom`; `timeseries` {`prediction_length`, `freq`, `id_column`,
-`timestamp_column`, ...}; `multimodal` {`text_columns`, `image_columns`, `backbone`, ...}; the
+`model_hyperparameters`, `custom`; `timeseries` {`prediction_length`, `freq`, `id_column`
+(left out: the table is one series), `timestamp_column`, ...}; `multimodal` {`text_columns`, `image_columns`, `backbone`, ...}; the
 API reference lists every key). A family given values in `model_hyperparameters` trains one model
 with them in place of the preset's models of that family. Name where the
 trained model goes with exactly one of `outputVolumeId` (a shared volume you have) or
@@ -146,10 +146,11 @@ curl -s "${auth[@]}" -X POST "$BASE/mlops/automl-jobs/$JOB/deploy" -d '{"registr
 
 Checklist: pick the exact file (`/files`) and target (`/columns`) before create;
 always send `hardware`; poll `/status` to `completed`; on `failed` read `/logs`;
-deploy only a completed tabular or multimodal job (a timeseries model stays in
-the job's output volume). A published multimodal model (framework
+deploy only a completed job. A published multimodal model (framework
 `strongly-automl-multimodal`) takes its image inputs as base64 or a `data:` URL
-and its text inputs as text. Registry details: `references/model-registry.md`.
+and its text inputs as text. A published time series model (framework
+`strongly-automl-timeseries`) takes rows and answers one forecast per series:
+see "Forecasts" in `references/model-registry.md`.
 
 ---
 
