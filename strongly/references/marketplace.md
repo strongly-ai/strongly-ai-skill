@@ -144,7 +144,11 @@ offering whose deploy config has no `healthCheck`: Iris, Expense Review, Policy 
 also takes an optional `config.agentName`, the agent's name; left out, it is the offering's
 own, and a name one of the user's agents or workflows already has is a 409 before anything
 is created, so give a name to install the same agent twice. It is created stopped: start it
-with `POST /agents/{id}/start` (`result.agentId` of the finished deployment). Missing `appName`/`config` is a 400, missing `marketplaceItemId` a 400, and
+with `POST /agents/{id}/start` (`result.agentId` of the finished deployment). An agent offering whose
+deploy config has a `knowledgeBase` block (Agentic RAG) requires `config.knowledgeBase`:
+`{ "existingId": ... }`, a knowledge base the user may use, or `{ "createNew": { "name",
+"indexModelId", "embeddingModelId" } }`, a new one created with the install. Ask the user which;
+their documents go into `result.knowledgeBaseId` (`POST /library/knowledge-bases/{id}/documents`). Missing `appName`/`config` is a 400, missing `marketplaceItemId` a 400, and
 `termsAccepted` not true a 422. A size that cannot run, or a `gpuType`, volume size or settings value the
 offering does not offer, is a 400 naming it, answered before the 202: nothing is created (no deployment record, no workload).
 
