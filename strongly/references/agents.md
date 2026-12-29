@@ -154,6 +154,15 @@ workflow node's configuration; a vendor whose app the administrator has not set
 up says so there. Fields of type `password` (an API key or token of a key-based
 vendor) are sent in `config` and stored encrypted.
 
+**MCP servers.** Connector `mcp-server` gives the agent the tools of any MCP
+server on the internet: `config: { url, signIn: "none" | "token" | "oauth" }`
+(`oauth` is completed by the user in the web builder; for `token` the user
+enters the token there). The server's tools are read when the agent is saved;
+`POST /workflows/{agentId}/nodes/{nodeId}/refresh` reads them again. One more
+server is one more connector: `tileId` `mcp-server-2`, `mcp-server-3`, ... In a
+workflow it is the node `mcp-server` (category `sources`): `operation`
+`listTools`, or `callTool` with `tool` and `arguments` (a JSON object).
+
 **Inbound channels: starting an agent from outside.** Two connectors start the
 agent instead of giving it a tool: `webhook` (HTTP Webhook; `config.provider`
 is `generic`, `slack`, `github`, `stripe` or another signing provider, and
