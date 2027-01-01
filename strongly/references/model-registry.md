@@ -167,10 +167,11 @@ curl -s -X POST "${auth[@]}" "$BASE/mlops/models/$MODEL_ID/versions/2/activate"
 curl -s -X POST "${auth[@]}" "$BASE/mlops/models/$MODEL_ID/versions/2/deploy"
 ```
 
-Use **activate** to move the pointer without touching a running pod. Use **deploy
-version** to actually roll the live pod onto that version. A running model
-deploys from a non-running state, so to swap the served version on a live model,
-`stop` it first (section 4), then `deploy` the version.
+**Deploy version** makes a version the one the model serves. A model that serves
+goes on with its version until the new one is ready, so deploy over it: never stop
+it first. **Activate** on a model that serves saves the version for its next deploy;
+on one that does not serve it becomes the active version at once, which its next
+start or deploy runs.
 
 ### Delete a version
 
@@ -207,6 +208,16 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 # `starting` until its pod is ready, then `running`, or `failed` with the reason; poll it)
 curl -s -X POST "${auth[@]}" "$BASE/mlops/models/$MODEL_ID/stop"
 curl -s -X POST "${auth[@]}" "$BASE/mlops/models/$MODEL_ID/start"
+```
+
+Follow a deploy by the model's `deploy`: `{ id, state, reason, askedBy, version, settings }`.
+`state` is `building`, `rolling_out`, then `serving` (the model answers with it), or `failed` with
+the `reason`, and the version before goes on. `saved` is what waits for the next deploy.
+
+```bash
+# End the deploy of a serving model's next version, or discard what is saved for it or left of one
+# that failed: the model goes on as it is. 409 when there is none, or the new version serves already.
+curl -s -X POST "${auth[@]}" "$BASE/mlops/models/$MODEL_ID/cancel-deploy"
 ```
 
 An AutoML model is served on the trainer image that trained it (`artifact.trainerImage`, by its
@@ -371,9 +382,10 @@ curl -s -X DELETE "${auth[@]}" "$BASE/mlops/models/$MODEL_ID"  # delete
 | DELETE | `/mlops/models/:id` | Delete a registered model |
 | GET | `/mlops/models/:id/versions` | List versions, newest first (`sort` `-version` default, `version`, `createdAt`, `-createdAt`) + which is active |
 | POST | `/mlops/models/:id/versions` | Add a version from an uploaded artifact |
-| POST | `/mlops/models/:modelId/versions/:id/activate` | Set the active version (no deploy) |
-| POST | `/mlops/models/:modelId/versions/:id/deploy` | Set active + deploy that version |
+| POST | `/mlops/models/:modelId/versions/:id/activate` | Choose the version its next deploy or start serves |
+| POST | `/mlops/models/:modelId/versions/:id/deploy` | Deploy that version; it is the active one once it serves |
 | POST | `/mlops/models/:id/deploy` | Deploy the model for inference |
+| POST | `/mlops/models/:id/cancel-deploy` | Cancel the deploy of a serving model's next version; it goes on as it is |
 | PATCH | `/mlops/models/:id/serving` | Change how it is served (strategy, schedule, spot) without deploying |
 | POST | `/mlops/models/:id/stop` | Stop it whatever it is doing (running, idle, building, deploying, starting, failed) |
 | POST | `/mlops/models/:id/start` | Start a stopped model |

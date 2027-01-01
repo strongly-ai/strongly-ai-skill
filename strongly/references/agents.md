@@ -382,7 +382,9 @@ kept); a base's clones follow it. The config also carries `status` (`running`,
 `nodes` / `connections` and the agent's `timezone` are `PATCH /agents/:id`. **Edits to the operating prompt's text and the session policy
 apply live; every other change, including switching to a different operating
 prompt, needs a redeploy** (section 6) to take effect on a running agent.
-`GET /agents/:id/config` returns `applyPending: true` while one is waiting.
+`GET /agents/:id/config` returns `applyPending: true` while one is waiting, and
+`newVersionError` when a redeploy's new version did not start: why, while the agent
+goes on with the one before.
 
 **Hidden workings.** `hideWorkings: true` keeps the agent's workings out of its
 answers: an answer showing a tool by name or as a call, a tool parameter, an
