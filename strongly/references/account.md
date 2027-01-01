@@ -228,6 +228,7 @@ On Strongly Cloud (the credit-settings and `GET` credit-purchases routes answer 
 - The alert notifies the owner and admins once per fall to the threshold (in the app always, by email if their email setting is on), again only after the balance is back above it; with it on they are also told 14 days before a purchase, or credit Strongly added, expires.
 - Auto-refill charges the saved card `amountCredits` when the balance falls below its threshold, at most `maxPerDay` a day. A declined card, or one that needs authentication, credits nothing and turns auto-refill off (`disabledReason: payment_failed`; owner and admins notified) until it is turned on again. Refill history: `transactions?type=auto_purchase`.
 - A saved-card purchase the bank wants confirmed answers `authentication-required` (402): use `checkout`. A declined card: `card-declined` (402). No saved card: `no-saved-card` (409).
+- An organization whose plan is from AWS Marketplace pays on its AWS bill (`GET …/spending-limits`: `billedThrough: aws-marketplace`). Its owner or an admin buys credits on the Billing page; `POST …/credit-purchases` answers `conflict` (409). Auto-refill adds its purchases to the AWS bill. The plan is changed, renewed and canceled in AWS Marketplace.
 - Confirm the amount with the user before buying credits or turning auto-refill on.
 - Only the organization's owner or an admin buys or changes settings; other members get `403`.
 
