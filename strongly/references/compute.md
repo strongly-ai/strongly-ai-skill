@@ -234,8 +234,11 @@ read it.
 
 A project volume's `code.filesystemType` picks how the code half is backed:
 - **`github`**: an external GitHub repo. Pass `repoUrl`, `branch`, and an optional
-  `sshKeyId` (an SSH key the user already registered in their profile). Commits and
-  pushes sync to that GitHub repo.
+  `sshKeyId` (an SSH key the user already registered in their profile, listed by
+  `GET /me/github-ssh-keys`). Commits and pushes sync to that GitHub repo.
+- **`azure-devops`**: the same for an Azure DevOps repo: `repoUrl` is
+  `git@ssh.dev.azure.com:v3/organization/project/repository`, the keys are at
+  `GET /me/azure-devops-ssh-keys`.
 - **`strongly`**: a platform-hosted git repo, nothing else to supply.
 
 A volume's **scope** is `local` (a project's own volume, created with its project,
@@ -273,7 +276,7 @@ goes; a workspace's `data/` shows its start and its last Sync. Another project's
 
 **Sync.** The project volume's code half is plain git: in the workspace terminal
 `git commit`, `git push`, and `git pull` work with no credential prompt (the
-platform authenticates you). For a `github` volume this syncs to the external GitHub repo.
+platform authenticates you). For a `github` or `azure-devops` volume this syncs to that external repo.
 The data half versions per file: on sync, each file written or overwritten gets a
 new version of just that file. Unsynced work (code edits, local commits, data
 writes) survives stop, start and restart; only **deleting** the workspace loses
@@ -553,7 +556,7 @@ makes a new project named `name` whose code is the starter app. With `projectId`
 added to that project's code in a new folder named after `name` (`codeFolder` in
 the answer, e.g. `/volumes/local/<volume name>/code/dashboard`; deploy it with
 `folderPath` set to it), and the workspace and session are made in that project.
-A folder that exists is refused with 409; a GitHub project with 400.
+A folder that exists is refused with 409; a project whose code is on GitHub or Azure DevOps with 400.
 
 ```bash
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \

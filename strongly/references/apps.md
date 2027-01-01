@@ -220,9 +220,9 @@ app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
 - **Express 5** (the current release): `app.get('*', ...)` crashes
   at start ("Missing parameter name"). Use `app.get('/{*splat}', ...)` or a final
   `app.use((req, res) => ...)` for the SPA fallback.
-- **`.gitignore` decides what is built.** A volume or GitHub source builds what
-  is committed: anything ignored (`dist/`, `build/`, `.env`, a generated file) is
-  not in the build. Build artifacts inside the `Dockerfile`, set settings as the
+- **`.gitignore` decides what is built.** A volume, GitHub or Azure DevOps
+  source builds what is committed: anything ignored (`dist/`, `build/`, `.env`, a
+  generated file) is not in the build. Build artifacts inside the `Dockerfile`, set settings as the
   app's environment variables (not an ignored `.env`), and commit
   `package-lock.json`, which the build installs from.
 
@@ -257,13 +257,14 @@ would overwrite each other's data. Use a database for more.
 
 ## 2. Deploy an app via the REST API
 
-An app builds from one of three **sources**, then deploys the built image:
+An app builds from one of four **sources**, then deploys the built image:
 
 | Source | When | How |
 |---|---|---|
 | **Volume** | The code is on a Strongly volume kept on the **Strongly filesystem** (anything under `/volumes/` in a workspace, by default) | `bundleSourceType: "volume"`, `bundleSource: {volumeId, folderPath?}` |
 | **Upload** | The code is anywhere else you can zip it (a workspace folder outside `/volumes/`, your laptop) | multipart `POST /apps/import` (below) |
 | **GitHub** | The code is on a **GitHub-backed** volume, or the user asks to build from a GitHub repo | `bundleSourceType: "github"`, `bundleSource: {repoUrl, branch, sshKeyId, subdirectory?}` |
+| **Azure DevOps** | The same for a volume or a repo on Azure DevOps | `bundleSourceType: "azure-devops"`, the same `bundleSource` |
 
 **Choose the source from where the code is, before anything else:**
 
@@ -272,17 +273,18 @@ An app builds from one of three **sources**, then deploys the built image:
    decide from `git remote -v`: a volume's code dir is always a git checkout, so it
    always shows a remote. Read the volume instead (`GET /volumes`, match the
    name, look at `code.filesystemType`):
-   - `strongly` (the default): deploy from the **volume**. No GitHub repo, SSH
-     key or zip is involved; never ask the user to set up SSH or push to GitHub.
-   - `github`: the volume's code lives in GitHub. Deploy with the **GitHub**
-     source using that volume's own `code.repoUrl`, `code.branch` and
+   - `strongly` (the default): deploy from the **volume**. No repository
+     elsewhere, SSH key or zip is involved; never ask the user to set up SSH or push
+     to GitHub or Azure DevOps.
+   - `github` or `azure-devops`: the volume's code lives there. Deploy with the
+     source of that name using that volume's own `code.repoUrl`, `code.branch` and
      `code.sshKeyId` (the key is already registered; it is how the volume
      clones). Push the workspace's changes first (the workspace Sync).
 2. **Not on a volume: upload a zip.** Zip the app folder and upload it. (Or, to
    keep rebuilding from the workspace, move the code into a volume and use 1.)
-3. **A GitHub repo that is not on a volume: only when the user asks.** It needs
-   an SSH key the user ALREADY registered (`GET /me/github-ssh-keys`); if
-   they have none, offer 1 or 2 rather than walking them through SSH setup.
+3. **A GitHub or Azure DevOps repo that is not on a volume: only when the user
+   asks.** It needs an SSH key the user ALREADY registered for it
+   (`GET /me/github-ssh-keys`, `GET /me/azure-devops-ssh-keys`); if they have none, offer 1 or 2 rather than walking them through SSH setup.
 
 ### From a workspace's volume (recommended when you built it in a workspace)
 
@@ -328,13 +330,16 @@ APP_ID=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$BASE
 }" | jq -r '.data._id')
 ```
 
-### From GitHub (a GitHub-backed volume, or a repo the user names)
+### From GitHub or Azure DevOps (a volume whose code is there, or a repo the user names)
 
 ```bash
-# The build clones the repo with one of the user's GitHub SSH keys (registered in
-# their profile settings; listed here). repoUrl must be the SSH form. For a
-# GitHub-backed volume use the volume's own code.repoUrl, code.branch and
-# code.sshKeyId. A repo with no key listed: deploy from a volume or a zip instead.
+# The build clones the repo with one of the user's SSH keys for it (registered in
+# their profile settings; listed here). repoUrl must be the SSH form. For a volume
+# whose code is on GitHub or Azure DevOps use the volume's own code.repoUrl,
+# code.branch and code.sshKeyId. A repo with no key listed: deploy from a volume or
+# a zip instead. Azure DevOps: the same call with "azure-devops", a key of
+# GET /me/azure-devops-ssh-keys and the repoUrl
+# git@ssh.dev.azure.com:v3/organization/project/repository.
 SSH_KEY_ID=$(curl -s "${auth[@]}" "$BASE/me/github-ssh-keys" | jq -r '.data[0]._id')
 APP_ID=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$BASE/apps" -d "{
   \"name\": \"my-app\", \"cpu\": \"0.5\", \"memory\": \"1GB\",
@@ -385,7 +390,7 @@ downloaded, a health check never answered), `rollout.rolledBackTo` the version s
 ### New versions (same app id: URL, config and permissions are kept)
 
 ```bash
-# Volume or GitHub app: sync (volume), then rebuild from the app's recorded source.
+# Volume, GitHub or Azure DevOps app: sync (volume), then rebuild from the app's recorded source.
 curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/rebuild"
 # ... or switch the app to another source (it becomes the app's source):
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$APP_ID/rebuild" \
